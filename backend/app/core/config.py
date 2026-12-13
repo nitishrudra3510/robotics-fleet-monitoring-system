@@ -2,6 +2,7 @@ import os
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
 
@@ -13,6 +14,10 @@ DEFAULT_DATABASE_URL = (
     f"sqlite:///{(BACKEND_DIR / 'data' / 'robotics_fleet.db').as_posix()}"
 )
 DATABASE_URL = os.getenv("ROBOTICS_DATABASE_URL", DEFAULT_DATABASE_URL)
+DEFAULT_CORS_ORIGINS = [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+]
 
 try:
     SIMULATION_INTERVAL_SECONDS = float(
@@ -27,6 +32,42 @@ if SIMULATION_INTERVAL_SECONDS <= 0:
     raise ValueError(
         "ROBOTICS_SIMULATION_INTERVAL_SECONDS must be a positive number."
     )
+
+
+def load_cors_origins(
+    environment: Mapping[str, str] | None = None,
+) -> list[str]:
+    values = os.environ if environment is None else environment
+    configured_origins = values.get("CORS_ALLOWED_ORIGINS")
+    if configured_origins is None:
+        return DEFAULT_CORS_ORIGINS.copy()
+
+    origins: list[str] = []
+    for configured_origin in configured_origins.split(","):
+        origin = configured_origin.strip().rstrip("/")
+        if not origin:
+            continue
+        parsed_origin = urlsplit(origin)
+        if (
+            parsed_origin.scheme not in {"http", "https"}
+            or not parsed_origin.netloc
+            or not parsed_origin.hostname
+            or parsed_origin.path
+            or parsed_origin.query
+            or parsed_origin.fragment
+            or parsed_origin.username
+            or parsed_origin.password
+        ):
+            raise ValueError(
+                "CORS_ALLOWED_ORIGINS must contain comma-separated HTTP(S) "
+                "origins without paths or credentials."
+            )
+        if origin not in origins:
+            origins.append(origin)
+
+    if not origins:
+        raise ValueError("CORS_ALLOWED_ORIGINS must contain at least one origin.")
+    return origins
 
 
 @dataclass(frozen=True)

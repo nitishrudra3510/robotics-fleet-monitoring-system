@@ -409,6 +409,14 @@ known location, recent related logs, and recorded investigation outcomes.
 
 ## Assessment-ready support documentation
 
+### Render deployment preparation
+
+See the [Render deployment guide](docs/render-deployment-guide.md) and
+[`render.yaml`](render.yaml) for separate backend/frontend service settings,
+persistent SQLite configuration, environment variables, and deployment
+limitations. The API is currently unauthenticated; this setup is for a
+controlled simulation demo, not a public production system.
+
 - [Remote troubleshooting runbook](docs/remote-troubleshooting-runbook.md)
 - [Linux and networking diagnostics](docs/linux-networking-diagnostics.md)
 - [MQTT troubleshooting guide](docs/mqtt-troubleshooting-guide.md)

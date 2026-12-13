@@ -1,5 +1,6 @@
 const configuredBaseUrl = import.meta.env.VITE_API_BASE_URL;
-export const API_BASE_URL = (configuredBaseUrl || 'http://127.0.0.1:8000').replace(/\/+$/, '');
+const defaultBaseUrl = import.meta.env.DEV ? 'http://127.0.0.1:8000' : '';
+export const API_BASE_URL = (configuredBaseUrl || defaultBaseUrl).replace(/\/+$/, '');
 
 export class ApiError extends Error {
   constructor(message, status = null) {

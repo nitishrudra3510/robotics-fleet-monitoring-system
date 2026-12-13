@@ -20,8 +20,12 @@ from app.database.session import (
     create_database_engine,
     create_session_factory,
 )
-from app.core.config import SIMULATION_INTERVAL_SECONDS
-from app.core.config import MQTTSettings, load_mqtt_settings
+from app.core.config import (
+    SIMULATION_INTERVAL_SECONDS,
+    MQTTSettings,
+    load_cors_origins,
+    load_mqtt_settings,
+)
 from app.models import (
     Alert,
     Equipment,
@@ -97,10 +101,7 @@ def create_app(
 
     application.add_middleware(
         CORSMiddleware,
-        allow_origins=[
-            "http://localhost:5173",
-            "http://127.0.0.1:5173",
-        ],
+        allow_origins=load_cors_origins(),
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
