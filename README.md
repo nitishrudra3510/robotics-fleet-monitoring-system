@@ -6,7 +6,7 @@ An implemented project for monitoring and supporting a simulated warehouse fleet
 
 The system brings fleet status, alerts, and equipment telemetry together in a web-based monitoring experience. The architecture separates the user interface, API, persistence, messaging, and equipment simulations so that each area can evolve independently.
 
-### Implemented technology
+### Implemented technology :-
 
 - **Frontend:** React and Vite
 - **Backend:** Python and FastAPI
