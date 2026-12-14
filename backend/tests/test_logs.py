@@ -258,15 +258,15 @@ def test_low_battery_scenario_changes_only_selected_robot_and_waits_for_reading(
     before = {robot["robot_code"]: robot for robot in robots}
     response = client.post(
         "/api/troubleshooting/scenarios/low-battery/activate",
-        json={"robot_id": "AMR-03", "battery_level": 12, "threshold": 15},
+        json={"robot_id": "AMR-07", "battery_level": 18, "threshold": 20},
     )
     incident = response.json()
     current = {robot["robot_code"]: robot for robot in client.get("/api/robots").json()}
 
     assert response.status_code == 200
-    assert current["AMR-03"]["battery_level"] == 12
+    assert current["AMR-07"]["battery_level"] == 18
     assert current["AMR-02"] == before["AMR-02"]
-    assert incident["battery_threshold"] == 15
+    assert incident["battery_threshold"] == 20
     assert incident["latest_events"][0]["event_code"] == (
         "LOW_BATTERY_THRESHOLD_BREACHED"
     )
@@ -274,7 +274,7 @@ def test_low_battery_scenario_changes_only_selected_robot_and_waits_for_reading(
         f"/api/troubleshooting/incidents/{incident['id']}/recover"
     ).status_code == 409
 
-    recovered_robot = current["AMR-03"]
+    recovered_robot = current["AMR-07"]
     recovered_robot.update(battery_level=20)
     update = {
         key: recovered_robot[key]
@@ -315,6 +315,9 @@ def test_amr07_localization_requires_observed_recovery_and_deduplicates_alert(
     assert activated.json()["latest_events"][0]["event_code"] == (
         "AMR_LOCALIZATION_UNCERTAINTY"
     )
+    assert activated.json()["details"]["localization_score"] == 0.41
+    assert activated.json()["details"]["localization_threshold"] == 0.55
+    assert activated.json()["details"]["lidar_beams_outside_map_percent"] == 38
     assert activated.json()["related_alerts"][0]["category"] == (
         "troubleshooting:LOCALIZATION_LOST"
     )
@@ -351,16 +354,16 @@ def test_communication_scenario_records_rssi_and_keepalive(
         "/api/troubleshooting/scenarios/communication-loss/activate",
         json={
             "robot_id": "AMR-04",
-            "rssi_dbm": -78,
-            "keepalive_seconds": 30,
+            "rssi_dbm": -79,
+            "keepalive_seconds": 60,
         },
     )
 
     assert activated.status_code == 200
-    assert activated.json()["details"]["rssi_dbm"] == -78
-    assert activated.json()["details"]["keepalive_seconds"] == 30
-    assert "-78.0 dBm" in activated.json()["latest_events"][0]["message"]
-    assert "30 seconds" in activated.json()["latest_events"][0]["message"]
+    assert activated.json()["details"]["rssi_dbm"] == -79
+    assert activated.json()["details"]["keepalive_seconds"] == 60
+    assert "-79.0 dBm" in activated.json()["latest_events"][0]["message"]
+    assert "60 seconds" in activated.json()["latest_events"][0]["message"]
     assert client.get("/api/mqtt/status").json()["connected"] is False
 
 

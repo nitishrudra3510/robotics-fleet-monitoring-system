@@ -12,6 +12,7 @@ from app.simulator.service import simulate_tick
 def test_fleet_initialization_creates_exact_composition(client: TestClient) -> None:
     initialized = client.post("/api/fleet/initialize")
     robots = client.get("/api/robots").json()
+    by_code = {robot["robot_code"]: robot for robot in robots}
 
     assert initialized.status_code == 200
     assert initialized.json()["fleet_size"] == 14
@@ -24,6 +25,11 @@ def test_fleet_initialization_creates_exact_composition(client: TestClient) -> N
         "AGV-01",
         "AGV-02",
     }
+    assert by_code["AMR-07"]["current_location"] == "Aisle 3"
+    assert by_code["AGV-01"]["current_location"] == "Transfer Station"
+    assert by_code["AGV-02"]["current_location"] == "Transfer Station"
+    assert by_code["AGV-01"]["current_task"] == "Waiting for PLC_READY"
+    assert by_code["AGV-02"]["current_task"] == "Waiting for PLC_READY"
 
 
 def test_reinitialization_preserves_records_and_reset_is_scoped(

@@ -94,11 +94,10 @@ class PLCService:
 
     def status(self, session: Session) -> dict[str, Any]:
         state = self._get_state(session)
-        blockers = self._start_interlock_reasons(session, state)
         return {
             "plc_code": PLC_CODE,
             "connected": state.is_connected,
-            "plc_ready": not blockers,
+            "plc_ready": self._plc_ready(state),
             "mode": state.mode,
             "health": state.health,
             "conveyor_motor_state": state.conveyor_motor_state,
@@ -118,7 +117,7 @@ class PLCService:
             "motor_state": state.conveyor_motor_state,
             "sensor_state": state.conveyor_sensor_state,
             "sensor_tote_present": state.sensor_tote_present,
-            "plc_ready": not blockers,
+            "plc_ready": self._plc_ready(state),
             "transfer_station_ready": state.transfer_station_ready,
             "emergency_stop_active": state.emergency_stop_active,
             "can_start": not blockers,
@@ -362,6 +361,14 @@ class PLCService:
             session.add(state)
             session.flush()
         return state
+
+    @staticmethod
+    def _plc_ready(state: PLCState) -> bool:
+        return (
+            state.conveyor_motor_state == "RUNNING"
+            and not state.sensor_tote_present
+            and not state.emergency_stop_active
+        )
 
     def _start_interlock_reasons(
         self, session: Session, state: PLCState

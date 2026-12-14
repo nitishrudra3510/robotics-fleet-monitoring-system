@@ -158,6 +158,12 @@ function App() {
               A unified monitoring foundation for the mobile robots and
               connected systems moving your warehouse forward.
             </p>
+            <p className="simulation-disclaimer" role="note">
+              <strong>SIMULATION ONLY:</strong> Robots, PLC/conveyor behavior,
+              warehouse conditions, and RSSI scenarios are software-modelled.
+              MQTT status reports the backend broker connection; no physical
+              devices or customer network are represented.
+            </p>
             <a className="primary-link" href="#fleet">
               Explore the fleet <ArrowIcon />
             </a>
@@ -166,7 +172,7 @@ function App() {
               <span>
                 {data.health?.status === 'healthy'
                   ? `BACKEND ONLINE · ${lastUpdated ? `UPDATED ${lastUpdated.toLocaleTimeString()}` : 'LOADING LIVE DATA'}`
-                  : 'LIVE OPERATIONAL DATA'}
+                  : 'SIMULATED OPERATIONAL DATA'}
               </span>
             </div>
           </div>
@@ -199,7 +205,7 @@ function App() {
               <span><strong>OMRON PLC</strong><small>{data.plcStatus?.health || 'STATUS PENDING'}</small></span>
             </div>
             <span className="visual-coordinate coordinate-top">SYSTEM / 01</span>
-            <span className="visual-coordinate coordinate-bottom">WAREHOUSE NETWORK</span>
+            <span className="visual-coordinate coordinate-bottom">SIMULATED WAREHOUSE NETWORK</span>
           </div>
         </section>
 
@@ -259,7 +265,7 @@ function App() {
           <div className="panel robot-panel">
             <div className="panel-heading">
               <div>
-                <p className="eyebrow">LIVE ROBOT INVENTORY</p>
+                <p className="eyebrow">ROBOT INVENTORY · SOFTWARE SIMULATION</p>
                 <h2>Fleet status</h2>
               </div>
               <span className="panel-count">{robots ? `${robots.length} robots` : '— robots'}</span>

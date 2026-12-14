@@ -128,7 +128,11 @@ def activate_amr07_localization(
         session,
         scenario_code="amr07_localization",
         robot=robot,
-        message="Simulated localization uncertainty stopped AMR-07; last known location remains the recorded position.",
+        message=(
+            "Simulated localization uncertainty stopped AMR-07; "
+            "localization score 0.41 is below threshold 0.55 and "
+            "38% of LiDAR beams are outside the map."
+        ),
         event_code="AMR_LOCALIZATION_UNCERTAINTY",
         severity="ERROR",
         component="navigation",
@@ -136,6 +140,9 @@ def activate_amr07_localization(
             "previous_status": previous_status,
             "simulated": True,
             "localization_state": "uncertain",
+            "localization_score": 0.41,
+            "localization_threshold": 0.55,
+            "lidar_beams_outside_map_percent": 38,
         },
         alert_category="troubleshooting:LOCALIZATION_LOST",
         alert_message="AMR-07 localization is uncertain in the simulated incident.",

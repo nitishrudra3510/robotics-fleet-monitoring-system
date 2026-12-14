@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="900" viewBox="0 0 1400 900">
+  <rect width="1400" height="900" fill="#f8fafc"/>
+  <style>
+    .box{fill:#ffffff;stroke:#1e293b;stroke-width:3}
+    .title{font-family:Arial,sans-serif;font-size:26px;font-weight:bold;fill:#0f172a}
+    .text{font-family:Arial,sans-serif;font-size:18px;fill:#334155}
+    .small{font-family:Arial,sans-serif;font-size:15px;fill:#475569}
+    .line{stroke:#2563eb;stroke-width:4;fill:none;marker-end:url(#arrow)}
+  </style>
+  <defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#2563eb"/></marker></defs>
+  <text x="700" y="45" text-anchor="middle" class="title">Robotics Fleet Monitoring - Software Reference Diagram</text>
+  <text x="700" y="75" text-anchor="middle" class="small">No physical robot, PLC, customer network or real MQTT broker is implied</text>
+
+  <rect x="60" y="130" width="260" height="150" rx="12" class="box"/>
+  <text x="190" y="175" text-anchor="middle" class="title">Fleet</text>
+  <text x="190" y="215" text-anchor="middle" class="text">12 AMRs + 2 AGVs</text>
+  <text x="190" y="245" text-anchor="middle" class="small">AMR-07: Aisle 3 / simulation</text>
+
+  <rect x="420" y="130" width="260" height="150" rx="12" class="box"/>
+  <text x="550" y="175" text-anchor="middle" class="title">Fleet Manager</text>
+  <text x="550" y="215" text-anchor="middle" class="text">React dashboard</text>
+  <text x="550" y="245" text-anchor="middle" class="small">HTTP / JSON to FastAPI</text>
+
+  <rect x="780" y="130" width="260" height="150" rx="12" class="box"/>
+  <text x="910" y="175" text-anchor="middle" class="title">FastAPI</text>
+  <text x="910" y="215" text-anchor="middle" class="text">REST + simulator</text>
+  <text x="910" y="245" text-anchor="middle" class="small">SQLite persistence</text>
+
+  <rect x="1080" y="130" width="260" height="150" rx="12" class="box"/>
+  <text x="1210" y="175" text-anchor="middle" class="title">MQTT</text>
+  <text x="1210" y="215" text-anchor="middle" class="text">Paho + optional broker</text>
+  <text x="1210" y="245" text-anchor="middle" class="small">Keepalive / QoS 1</text>
+
+  <path d="M320 205 L420 205" class="line"/>
+  <path d="M680 205 L780 205" class="line"/>
+  <path d="M1040 205 L1080 205" class="line"/>
+
+  <rect x="60" y="380" width="300" height="190" rx="12" class="box"/>
+  <text x="210" y="425" text-anchor="middle" class="title">AGV Transfer</text>
+  <text x="210" y="465" text-anchor="middle" class="text">AGV-01 and AGV-02</text>
+  <text x="210" y="495" text-anchor="middle" class="small">Waiting at transfer station</text>
+  <text x="210" y="525" text-anchor="middle" class="small">PLC_READY / transfer history</text>
+
+  <rect x="470" y="380" width="300" height="190" rx="12" class="box"/>
+  <text x="620" y="425" text-anchor="middle" class="title">Conveyor 2</text>
+  <text x="620" y="465" text-anchor="middle" class="text">Running / stopped</text>
+  <text x="620" y="495" text-anchor="middle" class="small">Tote-present sensor</text>
+  <text x="620" y="525" text-anchor="middle" class="small">E-stop active / reset latch</text>
+
+  <rect x="880" y="380" width="300" height="190" rx="12" class="box"/>
+  <text x="1030" y="425" text-anchor="middle" class="title">Conveyor 3</text>
+  <text x="1030" y="465" text-anchor="middle" class="text">Stopped / running</text>
+  <text x="1030" y="495" text-anchor="middle" class="small">Downstream clearance</text>
+  <text x="1030" y="525" text-anchor="middle" class="small">Verify before root-cause claim</text>
+
+  <rect x="470" y="650" width="710" height="170" rx="12" class="box"/>
+  <text x="825" y="695" text-anchor="middle" class="title">Software PLC / PLC_READY</text>
+  <text x="825" y="735" text-anchor="middle" class="text">PLC_READY := Conv2_Running AND NOT Conv2_TotePresent AND NOT EStop_Active</text>
+  <text x="825" y="775" text-anchor="middle" class="small">TRUE / TRUE / FALSE -> FALSE</text>
+  <text x="825" y="805" text-anchor="middle" class="small">Reset never restarts; explicit start requires all safety interlocks</text>
+
+  <path d="M360 475 L470 475" class="line"/>
+  <path d="M770 475 L880 475" class="line"/>
+  <path d="M620 570 L620 650" class="line"/>
+  <path d="M1030 570 L1030 650" class="line"/>
+
+  <text x="60" y="850" class="small">Digital reference only - create and photograph a separate hand-drawn sketch for the assessment.</text>
+</svg>

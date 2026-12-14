@@ -13,6 +13,8 @@ Use short, factual language. Separate observed impact from hypotheses, do not in
 
 Escalate to controls/PLC engineering when PLC health/fault/reset/interlocks or conveyor behavior is confirmed. Escalate to network/MQTT engineering when broker TCP, subscriptions, payload freshness, or network loss is confirmed. Escalate to Fleet Manager/backend engineering when REST health, database state, API validation, or simulator behavior conflicts with fresh telemetry. Escalate to robotics/vendor support when mechanical obstruction, fleet hardware, field I/O, or a real robot boundary is the confirmed or strongly supported next step.
 
+Start with the support lead through the approved internal ticket or escalation channel. The lead routes the evidence to robotics/localization, network/MQTT, controls/PLC, or backend engineering as appropriate. Do not send credentials, private keys, or unrestricted raw logs.
+
 ## 1. Initial customer response
 
 **Observed impact:**  
@@ -173,6 +175,7 @@ Resolved or monitoring.
 - UTC start/end timestamps
 - Customer impact statement
 - Affected robot and equipment IDs
+- For a recurring AMR-07 localization case: task/location, localization score if available, LiDAR/map evidence, pallet/environment changes, software version, battery/charging history, and prior recovery attempts
 - `/health` and `/api/fleet/summary` responses
 - Robot status/location/task/updated timestamp
 - `/api/mqtt/status`
@@ -184,6 +187,8 @@ Resolved or monitoring.
 - Confirmed observations versus hypotheses
 - Authorization and communication log
 - No passwords, tokens, broker credentials, or private configuration
+
+For an AMR-07 escalation, send the support-lead-first message in the [assessment preparation guide](assessment-preparation-guide.md#tuesday-escalation-message-under-100-words). It is a prepared example, not a record of a real customer escalation; replace source-log placeholders and use the approved channel.
 
 ## Shift-lead status update
 
@@ -212,22 +217,50 @@ Ask only for information required to test the specific route:
 
 Do not ask the customer to disable security controls broadly. Do not collect passwords or private keys in the incident issue log.
 
+AMR-04 request example:
+
+> Please verify the approved route from Fleet Manager `192.168.50.10` to AMR-04 `192.168.50.104` on TCP port `22` for the authorized support window. If policy permits, confirm the specific firewall rule or approved access method. We will not request credentials or ask that security controls be disabled.
+
 ## Incident issue log template
 
 | Field | Entry |
 |---|---|
+| Issue/ticket ID and severity |  |
 | Start time (UTC) |  |
+| Reported by and report time (UTC) |  |
 | Reported impact |  |
-| Affected robot/equipment IDs |  |
-| Confirmed observations |  |
-| Hypotheses |  |
-| Evidence packet location |  |
+| Affected AGV/robot/equipment IDs and location |  |
+| Expected versus actual behavior |  |
+| Confirmed observations and PLC inputs |  |
+| Hypotheses (clearly labeled) |  |
+| Evidence packet location and relevant timestamps |  |
 | Safety restrictions |  |
-| Actions and API/SSH/network results |  |
-| Current owner |  |
-| Next update commitment |  |
-| Recovery evidence |  |
-| Closure status |  |
+| Actions/tests performed and results (API, SSH, network, or technician checks) |  |
+| Escalation owner and approved channel |  |
+| Customer communication and next-update commitment |  |
+| Recovery evidence and verification time (UTC) |  |
+| Closure status, resolution, and follow-up owner |  |
+
+### Example: AGV transfer-station wait
+
+| Field | Entry |
+|---|---|
+| Issue/ticket ID and severity | `AGV-TRANSFER-[source timestamp]`; assess severity from confirmed operational impact |
+| Start time (UTC) | `[transcribe the assignment log timestamp]` |
+| Reported by and report time (UTC) | `[record source/report time]` |
+| Reported impact | Both AGVs are waiting for the shared `PLC_READY` handoff |
+| Affected AGV/robot/equipment IDs and location | `AGV-01`, `AGV-02`; assignment label `TRANSFER_2`, dashboard label `Transfer Station` |
+| Robot status and assigned task | Record both AGVs' status and any waiting task from the source or fresh API response |
+| Expected versus actual behavior | Expected: transfer when handshake and safety conditions are met. Actual: `PLC_READY=FALSE`; record each AGV's observed state from the source |
+| Confirmed observations and PLC inputs | `Conv2_Running=TRUE`, `Conv2_TotePresent=TRUE`, `EStop_Active=FALSE`; therefore `PLC_READY=FALSE`; record Conveyor 3 state and timestamps |
+| Hypotheses (clearly labeled) | The tote-present input prevents readiness; the stopped Conveyor 3 may be preventing the tote handoff. Verify before naming a root cause |
+| Evidence packet location and relevant timestamps | `[attach timestamped PLC/conveyor, transfer, AGV, and log evidence]` |
+| Safety restrictions | Keep transfer equipment restricted; do not bypass the sensor/interlock or restart without authorized checks |
+| Actions/tests performed and results (API, SSH, network, or technician checks) | `[record only actions actually performed; no physical check is implied by this example]` |
+| Escalation owner and approved channel | Support lead first; route to controls/PLC and operations as evidence requires |
+| Customer communication and next-update commitment | `[record owner, approved channel, and confirmed update time]` |
+| Recovery evidence and verification time (UTC) | Not verified; enter fresh status/transfer evidence only after approved recovery |
+| Closure status, resolution, and follow-up owner | Open pending source-log correlation and safe investigation |
 
 ## Site-visit escalation criteria
 

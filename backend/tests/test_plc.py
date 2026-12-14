@@ -50,13 +50,44 @@ def test_plc_default_state_and_conveyor_interlocks(client: TestClient) -> None:
     assert plc.json()["emergency_stop_active"] is False
     assert plc.json()["transfer_station_ready"] is True
     assert plc.json()["manual_reset_required"] is False
-    assert plc.json()["plc_ready"] is True
+    assert plc.json()["plc_ready"] is False
     assert plc.json()["sensor_tote_present"] is False
     assert conveyor.status_code == 200
     assert conveyor.json()["can_start"] is True
-    assert conveyor.json()["plc_ready"] is True
+    assert conveyor.json()["plc_ready"] is False
     assert conveyor.json()["sensor_tote_present"] is False
     assert conveyor.json()["interlock_reasons"] == []
+
+
+@pytest.mark.parametrize(
+    ("motor_state", "tote_present", "emergency_stop_active", "expected_ready"),
+    [
+        ("STOPPED", False, False, False),
+        ("RUNNING", False, False, True),
+        ("RUNNING", True, False, False),
+        ("RUNNING", False, True, False),
+    ],
+)
+def test_plc_ready_matches_assignment_expression(
+    client: TestClient,
+    test_app,
+    motor_state: str,
+    tote_present: bool,
+    emergency_stop_active: bool,
+    expected_ready: bool,
+) -> None:
+    with test_app.state.session_factory() as session:
+        state = session.get(PLCState, 1)
+        state.conveyor_motor_state = motor_state
+        state.sensor_tote_present = tote_present
+        state.emergency_stop_active = emergency_stop_active
+        session.commit()
+
+    plc = client.get("/api/plc/status").json()
+    conveyor = client.get("/api/plc/conveyor").json()
+
+    assert plc["plc_ready"] is expected_ready
+    assert conveyor["plc_ready"] is expected_ready
 
 
 def test_mode_changes_stop_conveyor_and_auto_does_not_restart(
@@ -337,6 +368,7 @@ def test_tote_present_blocks_plc_ready_and_conveyor_start(
 ) -> None:
     with test_app.state.session_factory() as session:
         state = session.get(PLCState, 1)
+        state.conveyor_motor_state = "RUNNING"
         state.sensor_tote_present = True
         session.commit()
 

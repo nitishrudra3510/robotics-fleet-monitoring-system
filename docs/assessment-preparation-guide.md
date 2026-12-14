@@ -14,6 +14,7 @@ The candidate must write original answers and disclose AI assistance using `[AI]
 | Check free disk space | `df -h` |
 | `/24` subnet | 24 network bits leave 8 host bits: 254 usable IPv4 host addresses |
 | SSH failure | Check the SSH service/listener, TCP port 22, firewall policy, route, account, key, and access permissions |
+| Ping versus SSH | Ping tests ICMP reachability; SSH uses TCP port 22 and additionally requires a listener and authorized authentication |
 | MQTT keepalive | Maximum communication interval before the broker considers the client disconnected or probes the connection |
 | QoS 0 | At-most-once delivery; no delivery acknowledgement |
 | QoS 1 | At-least-once delivery with acknowledgement; duplicates are possible |
@@ -60,13 +61,21 @@ Keep three observations in separate evidence timelines:
    - Record the battery reading and timestamp.
    - Check charging or route implications separately from localization and communication.
 
+The original assignment log sheet is not present in this repository. Transcribe the actual timestamps and battery percentage from the supplied source before presenting the timeline; do not infer or invent them.
+
+| Event | Timestamp from supplied log | Evidence to record |
+|---|---|---|
+| MQTT keepalive interruption/reconnection | `[transcribe source timestamp(s)]` | RSSI `-79 dBm`, keepalive, broker/message timestamps, REST availability |
+| Localization failure and pause | `[transcribe source timestamp]` | Last location, task/status, localization score `0.41` against `0.55`, `38%` LiDAR beams outside map |
+| Low battery | `[transcribe source timestamp]` | Battery `18%`, charging state/history |
+
 ### Interpretation prompts
 
 - `RSSI -79 dBm` is weak enough to be concerning, but RSSI alone does not prove MQTT packet loss.
-- Newly moved pallets can change LiDAR returns and map matching.
-- Changed obstacles or a changed environment can create a map mismatch or localization uncertainty.
+- Newly moved pallets can occlude or alter LiDAR returns compared with the stored map.
+- A second realistic cause is a changed environment, such as a moved rack/reflector or temporary equipment, producing scan-to-map mismatch.
 - If both AGVs wait for `PLC_READY`, investigate the shared PLC/conveyor handoff before assuming two independent robot failures.
-- Safety priority: an active localization fault or E-stop/PLC safety uncertainty can require the higher immediate risk response. Keep people out of the aisle and transfer zone, follow authorized site procedures, and never reach into moving equipment.
+- Handle the localization/paused-in-aisle risk first because the robot's position and safe clearance are uncertain. Keep people out of the aisle and transfer zone; separately assess whether low battery needs an approved charging/recovery response. MQTT interruption is an important communication symptom, but weak RSSI alone does not prove a physical robot fault. An active E-stop or PLC safety uncertainty takes immediate priority under site procedure.
 
 ## AGV PLC_READY timeout reasoning
 
@@ -81,7 +90,7 @@ Reason in this order:
 7. Check conveyor motor state.
 8. Review transfer history to distinguish completed from rejected requests.
 
-`plc_ready=false` means at least one readiness interlock is not clear. It does not prove PLC hardware failure. Match the timeout with timestamps and fresh `PLC_READY`, conveyor, and transfer responses.
+`plc_ready=false` means at least one input in the assignment handshake is false: the modeled conveyor is stopped, a tote is present, or E-stop is active. Other safety/start blockers are reported separately by conveyor `can_start` and `interlock_reasons`. This does not prove PLC hardware failure. Match the timeout with timestamps and fresh `PLC_READY`, conveyor, and transfer responses.
 
 ## PLC_READY Boolean example
 
@@ -108,13 +117,13 @@ TRUE AND FALSE AND TRUE = FALSE
 
 Therefore `PLC_READY = FALSE`.
 
-Investigate the tote-present signal before any reset or restart:
+For the handoff, the tote-present input is the local Conveyor 2 blockage. Conveyor 3's stopped state is downstream evidence that may prevent the tote from clearing, but it does not by itself prove which motor, sensor, or PLC condition stopped first. Establish the event order from PLC, conveyor, fault, and transfer timestamps.
 
-1. Confirm the area is safe and follow site lockout/tagout procedures before physical inspection.
-2. Ask the technician to inspect the tote, transfer point, and sensor indication.
-3. Check downstream conveyor readiness and PLC input/output status.
-4. Investigate why Conveyor 3 stopped, because that can prevent the tote from clearing.
-5. Check the conveyor sensor and transfer-station state.
+Investigate the tote-present signal in this safe order:
+
+1. Confirm the area is safe; follow site lockout/tagout and authorization requirements before any physical inspection.
+2. Have an authorized technician verify the tote position and sensor indication, then compare the indication with the PLC input. Do not bypass or force the input.
+3. Check why downstream Conveyor 3 is stopped and whether it is preventing the tote from clearing; verify the handoff and sensor state before any approved reset. Reset does not restart the conveyor; starting it later is a separate explicit action.
 
 Do not bypass the interlock, force `PLC_READY` true, reach into moving equipment, or restart after a reset without a separate explicit action.
 
@@ -149,13 +158,11 @@ Use `nc -zv` for TCP listener checks on Linux. An SSH timeout is not enough to c
 - `traceroute 192.168.50.104` shows observed hops. It may stop at filtering or ICMP suppression.
 - Ping can succeed while SSH fails because ICMP and TCP port 22 are separate policies.
 - Port 22 may fail if the host SSH service is stopped, the firewall blocks the source/destination, or an access rule is missing.
+- If a firewall specifically blocks TCP 22, ping may still succeed; `nc` commonly times out or is rejected, while traceroute may stop at the filtering hop or show `*` for filtered/suppressed responses. These results suggest filtering but do not prove which firewall rule is responsible.
 
-For an IT approval request include:
+Short IT access request:
 
-- Robot IP: `192.168.50.104`
-- Source: Fleet Manager `192.168.50.10`
-- Destination TCP port: `22`
-- Request: confirm the rule and permit authorized SSH access only if approved by customer security policy.
+> Please verify the approved network path from Fleet Manager `192.168.50.10` to AMR-04 `192.168.50.104` and whether TCP port `22` is allowed for the authorized support window. If policy permits, please confirm the specific firewall rule or approved access method. We will not request credentials or ask that security controls be disabled.
 
 ## AMR-07 evidence packet
 
@@ -199,29 +206,20 @@ Provide:
 
 Label hypotheses clearly.
 
-### Monday-style shift-lead update
-
-A shift-lead update should cover:
-
-- What the logs show.
-- AMR-07 localization state and battery condition.
-- Both AGVs waiting for `PLC_READY`.
-- Immediate safe action for the aisle and transfer station.
-- The next evidence check or approved recovery action.
-- A specific next update time that is supported by the team schedule.
-
-Example structure:
+### 11:15 shift-lead update
 
 ```text
-Observed: AMR-07 is paused with localization and low-battery evidence.
-Observed: Both AGVs are waiting for PLC_READY at the transfer station.
-Confirmed limit: We have not established a safe cause or recovery remotely.
-Safe action: Keep the aisle and transfer zone restricted; do not enter or reset
-equipment while safety status is uncertain.
-Next: Review MQTT timestamps/RSSI, localization evidence, PLC inputs,
-transfer-station readiness, and downstream Conveyor 3 readiness.
-Next update: [specific authorized time].
+11:15 shift update — AMR-07 has a localization failure and is paused; the log
+also records separate MQTT keepalive interruptions at RSSI -79 dBm and low
+battery 18%. Both AGVs are waiting at TRANSFER_2: Conv2 is
+running, the tote sensor is present, and E-stop is clear, so PLC_READY is FALSE.
+Keep the aisle and transfer point restricted. Do not reset or restart equipment.
+Check AMR-07's localization/LiDAR-map evidence and have an authorized technician
+verify the tote sensor and why Conveyor 3 is stopped. Next update: 11:45 UTC,
+after the checks (confirm shift-lead availability).
 ```
+
+This example is under 120 words. The low-battery value is `18%` from the supplied scenario. Use `11:45 UTC` only if the shift lead confirms that update commitment.
 
 ## Customer IT communication
 
@@ -235,6 +233,8 @@ For SSH/firewall requests, ask for:
 - remote-access window
 
 Do not request passwords or private keys through chat or logs.
+
+For the AMR-04 scenario, identify destination `192.168.50.104`, TCP port `22`, and the approved source `192.168.50.10`; ask IT to verify the narrow rule rather than disable a firewall.
 
 ## Issue log structure
 
@@ -268,6 +268,12 @@ Before Tuesday escalation, collect:
 - PLC status, fault history, transfer history, and `PLC_READY` evidence
 
 Escalate through the support lead first, then the appropriate engineering team according to the support process. Keep the customer informed. Request an authorized site visit if remote evidence cannot establish a safe cause or recovery, or if physical inspection is required.
+
+### Tuesday escalation message (under 100 words)
+
+> Support lead, Tuesday [time UTC]: AMR-07 has recurring localization uncertainty (score 0.41 below 0.55, 38% LiDAR beams outside the map), separate MQTT keepalive interruptions (simulated RSSI -79 dBm), and low battery 18%. Evidence includes UTC logs, task/location, LiDAR/map evidence, software version, MQTT status and battery/charging history. Both AGVs wait at TRANSFER_2 with PLC_READY false (Conv2 running, tote present, E-stop clear); Conveyor 3 is stopped. Keep the aisle and transfer restricted. Route first to robotics/localization, then network/MQTT and controls as evidence requires. Request an authorized onsite visit if remote evidence cannot establish safe recovery.
+
+This is a prepared example, not a record of a real customer escalation. Replace bracketed details and send through the approved support channel.
 
 ## Sketch reference
 
@@ -346,11 +352,11 @@ If AI assistance is used in an assessment answer, include `[AI]` and explicitly 
 - what was changed,
 - what was rejected.
 
-This is preparation guidance, not an original candidate answer or evidence of submitted work.
+The assessment-preparation guide, customer communication examples, and the project's generated architecture/support explanations are AI-assisted preparation material. Review each section, mark AI-assisted material with `[AI]` in the submitted work, and truthfully explain what you kept, changed, or rejected. This guide is not an original candidate answer or evidence of submitted work.
 
-## Real experience preparation
+## Real experience answer — candidate to complete
 
-Prepare a genuine example from your college project, internship, or job. Do not invent a hardware incident or claim real PLC, robot, or field experience.
+Complete this section yourself with a genuine example from your college project, internship, or job. Do not invent a hardware incident or claim real PLC, robot, or field experience.
 
 Structure the answer as:
 

@@ -82,7 +82,7 @@ Message QoS is 1 for publishes/subscriptions. Duplicate delivery can cause repea
 
 The Paho client sets MQTT keepalive to 60 seconds and publishes/subscribes at QoS 1. A weak RSSI value, keepalive timeout, or network interruption is an MQTT-transport hypothesis until broker logs and timestamps confirm it. The troubleshooting communication-loss scenario can record a simulated RSSI and keepalive value without changing broker or backend connectivity.
 
-- RSSI: more negative values are weaker. For example, `-78 dBm` is weaker than `-55 dBm`, but RSSI alone does not prove message loss.
+- RSSI: more negative values are weaker. The assessment's `-79 dBm` is concerning weak-signal evidence, but RSSI alone does not prove message loss.
 - MQTT keepalive: no broker activity for the keepalive period can cause the client to test the connection. A 60-second keepalive is implemented in `MQTTService`.
 - QoS 1: at-least-once delivery means duplicate deliveries are possible. It does not ensure application state is unique or that a payload was valid.
 - Broker TCP success: proves only a TCP connection reached port 1883. It does not prove subscriptions, authentication, telemetry freshness, or robot-record updates.

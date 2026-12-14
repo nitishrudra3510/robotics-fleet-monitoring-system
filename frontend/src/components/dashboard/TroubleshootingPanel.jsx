@@ -27,6 +27,15 @@ function IncidentCard({ incident, busy, onInvestigate, onRecover }) {
           . Broker and backend status are unchanged.
         </p>
       )}
+      {incident.details?.localization_score != null && (
+        <p className="incident-observation">
+          <strong>Simulated localization evidence:</strong>{' '}
+          score {Number(incident.details.localization_score).toFixed(2)} against
+          {' '}threshold {Number(incident.details.localization_threshold).toFixed(2)};
+          {' '}{Number(incident.details.lidar_beams_outside_map_percent).toFixed(0)}%
+          {' '}of LiDAR beams are outside the map.
+        </p>
+      )}
       {isPending && (
         <p className="inline-warning" role="status">
           The PLC fault is cleared. Acknowledge the reset in the PLC panel, then confirm recovery here. Conveyor restart remains a separate explicit action.
@@ -112,7 +121,7 @@ function IncidentCard({ incident, busy, onInvestigate, onRecover }) {
 
 export default function TroubleshootingPanel({ robots, incidents, error, loading, onRefresh }) {
   const [selectedRobot, setSelectedRobot] = useState('AMR-07');
-  const [batteryLevel, setBatteryLevel] = useState('15');
+  const [batteryLevel, setBatteryLevel] = useState('18');
   const [threshold, setThreshold] = useState('20');
   const [rssiDbm, setRssiDbm] = useState('-79');
   const [keepaliveSeconds, setKeepaliveSeconds] = useState('60');
@@ -161,7 +170,7 @@ export default function TroubleshootingPanel({ robots, incidents, error, loading
             </div>
           </div>
           <p className="scenario-note">
-            These controls create explicit simulated events. Communication scenarios are per-robot and do not change backend health or the shared MQTT broker.
+            These controls create simulated events. RSSI and battery defaults are example inputs, not live readings; enter supplied log values when available. Communication scenarios do not change backend health or the shared MQTT broker.
           </p>
           <label className="scenario-field">
             Selected robot
@@ -230,7 +239,7 @@ export default function TroubleshootingPanel({ robots, incidents, error, loading
               />
             </label>
             <label>
-              MQTT keepalive seconds
+              Simulated MQTT keepalive seconds
               <input
                 type="number"
                 min="1"

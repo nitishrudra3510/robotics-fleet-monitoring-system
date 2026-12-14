@@ -128,21 +128,19 @@ The simulator uses the same `simulate_agv_arrival` logic. If the transfer is rej
 
 ## PLC_READY and tote-present conditions
 
-The current status and conveyor responses include `plc_ready` and `sensor_tote_present`.
+The assessment's `PLC_READY` handshake is exactly:
 
-`plc_ready` is software-derived from the existing model and is true only when:
+```text
+PLC_READY := Conv2_Running AND NOT Conv2_TotePresent AND NOT EStop_Active
+```
 
-- the PLC is connected
-- health is `ONLINE`
-- mode is `AUTO`
-- E-stop is not active
-- reset latch is clear
-- conveyor sensor is healthy
-- no tote is currently detected
-- transfer station is ready
-- no active critical fault blocks start
+In the API, `plc_ready` is derived only from those three modeled inputs. A stopped conveyor therefore reports `plc_ready=false` even when it is safe to start. Conveyor start permission is a separate `can_start` result guarded by the complete safety interlock list above. Never use `plc_ready` as a substitute for those start interlocks.
 
-The tote-present condition is included in conveyor start interlock reasons. A blocked/tote-present sensor makes `plc_ready=false` and prevents start. PLC_READY timeout in an assessed AGV scenario is a diagnostic hypothesis until controller/PLC state, transfer timeout, and transfer history confirm the missing ready condition.
+For the supplied monitor values (`Conv2_Running=TRUE`, `Conv2_TotePresent=TRUE`, `EStop_Active=FALSE`), the expression evaluates to `FALSE`. A tote present at Conveyor 2 is itself an operational block and prevents `PLC_READY` even though Conveyor 2 is running. If Conveyor 3 is stopped, the tote may not have an available downstream movement path: the tote can remain at Conveyor 2 and keep the presence sensor true. This is a handoff relationship, not proof that the stopped Conveyor 3 caused the tote to arrive; verify both monitor values and the transfer history before naming the cause.
+
+The assessment calls the location `TRANSFER_2`; the simulator displays it as `Transfer Station` and records station code `TRANSFER-01`. These are labels for the same modeled handoff, not evidence of physical station connectivity.
+
+PLC_READY timeout in an assessed AGV scenario is a diagnostic hypothesis until current controller/PLC state, transfer timeout, and transfer history confirm the missing ready condition.
 
 Reset never starts the conveyor. No recovery process automatically changes a stopped conveyor to running.
 

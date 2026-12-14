@@ -29,9 +29,13 @@ DEFAULT_FLEET = tuple(
         robot_code=f"AMR-{number:02d}",
         robot_type="AMR",
         battery_level=float(100 - (number * 7) % 31),
-        current_location=WAREHOUSE_LOCATIONS[
-            (number - 1) % (len(WAREHOUSE_LOCATIONS) - 1) + 1
-        ],
+        current_location=(
+            "Aisle 3"
+            if number == 7
+            else WAREHOUSE_LOCATIONS[
+                (number - 1) % (len(WAREHOUSE_LOCATIONS) - 1) + 1
+            ]
+        ),
     )
     for number in range(1, 13)
 ) + (
@@ -40,11 +44,13 @@ DEFAULT_FLEET = tuple(
         robot_type="AGV",
         battery_level=88.0,
         current_location="Transfer Station",
+        current_task="Waiting for PLC_READY",
     ),
     FleetRobotConfiguration(
         robot_code="AGV-02",
         robot_type="AGV",
         battery_level=76.0,
-        current_location="Loading Zone",
+        current_location="Transfer Station",
+        current_task="Waiting for PLC_READY",
     ),
 )

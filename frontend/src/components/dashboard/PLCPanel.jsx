@@ -40,7 +40,6 @@ export default function PLCPanel({
   );
   const startPermitted = Boolean(
     plc
-    && plc.plc_ready
     && plc.connected
     && plc.health === 'ONLINE'
     && plc.mode === 'AUTO'
@@ -86,7 +85,7 @@ export default function PLCPanel({
         <>
           <div className="plc-state-grid">
             <StateTile
-              label="PLC ready"
+              label="PLC_READY handshake"
               value={plc.plc_ready ? 'READY' : 'NOT READY'}
               tone={plc.plc_ready ? 'good' : 'bad'}
             />
@@ -122,6 +121,11 @@ export default function PLCPanel({
               tone={plc.transfer_station_ready ? 'good' : 'warn'}
             />
           </div>
+
+          <p className="plc-update">
+            PLC_READY := Conv2_Running AND NOT Conv2_TotePresent AND NOT EStop_Active.
+            Conveyor start interlocks are checked separately.
+          </p>
 
           <p className="plc-update">
             PLC health: <strong>{plc.health}</strong>

@@ -4,7 +4,7 @@ An implemented project for monitoring and supporting a simulated warehouse fleet
 
 ## Project overview
 
-The planned system brings fleet status, alerts, and equipment telemetry together in a web-based monitoring experience. The architecture separates the user interface, API, persistence, messaging, and equipment simulations so that each area can evolve independently.
+The system brings fleet status, alerts, and equipment telemetry together in a web-based monitoring experience. The architecture separates the user interface, API, persistence, messaging, and equipment simulations so that each area can evolve independently.
 
 ### Implemented technology
 
@@ -55,9 +55,9 @@ scripts/    Project utility and development scripts
 
 - `frontend/src/components/` contains reusable interface areas for the dashboard, robots, alerts, and shared layout.
 - `backend/app/api/` is the home for HTTP routes. The `services/`, `models/`, and `schemas/` directories separate application behavior, data entities, and API data shapes.
-- `backend/app/mqtt/`, `plc/`, and `simulator/` are reserved for messaging, PLC integration, and warehouse simulation code.
+- `backend/app/mqtt/`, `plc/`, and `simulator/` contain messaging, PLC simulation, and warehouse simulation code.
 - `backend/app/database/` contains database configuration and persistence support.
-- `backend/tests/` is reserved for backend automated tests.
+- `backend/tests/` contains backend automated tests using isolated temporary databases.
 - `docs/` contains support runbooks, architecture notes, assessment preparation, and escalation documentation.
 
 ## Project status
@@ -365,8 +365,8 @@ $event = @{
   component = "navigation"
   event_code = "NAVIGATION_ROUTE_CHECKED"
   message = "Operator recorded the route clearance check."
-  location = "Loading Zone"
-  metadata = @{ check = "aisle_clearance"; result = "clear" }
+  location = "Aisle 3"
+  metadata = @{ check = "aisle_clearance"; result = "clear"; robot = "AMR-07" }
   timestamp = [DateTimeOffset]::UtcNow.ToString("o")
 } | ConvertTo-Json -Depth 5
 Invoke-RestMethod -Method Post http://127.0.0.1:8000/api/logs `
@@ -424,6 +424,9 @@ controlled simulation demo, not a public production system.
 - [Customer communication and escalation](docs/customer-communication-and-escalation.md)
 - [Architecture and practical assessment demo guide](docs/architecture-and-demo-guide.md)
 - [Assessment preparation guide](docs/assessment-preparation-guide.md)
+- [Completed assessment package](assessment/Robotics_Support_Specialist_Assessment.md)
+- [Project explained for beginners](assessment/PROJECT_EXPLAINED_FOR_BEGINNERS.md)
+- [Interview and project demonstration guide](assessment/INTERVIEW_AND_PROJECT_DEMO_GUIDE.md)
 
 The assessment guides describe the implemented software simulation only. They
 do not claim physical robot, real Omron PLC, customer-site, or remote-login

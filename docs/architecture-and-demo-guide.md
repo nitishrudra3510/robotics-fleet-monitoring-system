@@ -1,19 +1,19 @@
 # Architecture and Assessment Demo Guide
 
-## Assessment gap matrix
+## Assignment traceability
 
-| Assessment requirement | Existing implementation | Missing work | Step 11 deliverable |
-|---|---|---|---|
-| Fleet overview and robot status | React dashboard, robot APIs, 14-record seed/fleet initialization | None for core fleet; ensure demo evidence is clear | Architecture/demo/runbook and screenshot sequence |
-| AMR stuck-at-aisle incident | AMR-07 obstruction scenario, incident, logs, alert, location/status evidence | No support-runbook UI requested; documentation gap | Remote runbook and assessment demo |
-| AMR localization incident | AMR-07 localization scenario, incident, log, alert, and verified recovery | None after final implementation | Assessment and localization runbook coverage |
-| Robot logs | UTC SQLite `robot_logs`, indexed filters, detail/summary, dashboard panel | None after Step 10 | Operational-reference docs and API matrix |
-| MQTT troubleshooting | Optional Paho/Mosquitto client, status API, topic schemas, payload validation | No real broker is claimed | Dedicated MQTT guide and separation of REST/MQTT |
-| PLC/conveyor | Persistent software PLC, AUTO/MANUAL/STOPPED modes, E-stop, faults, reset, transfer model | None; preserve physical-hardware boundary | PLC/conveyor guide and demo sequence |
-| Alerts and history | Alert APIs, PLC fault history, transfer history | No gap identified | Runbook/evidence packet |
-| Linux/network support | Project dependencies and local HTTP/MQTT endpoints | No in-app need; assessors need practical reference | Linux/Windows diagnostics guide |
-| Customer support | Existing incident/outcome workflow | No written communication/escalation templates | Customer communication and escalation guide |
-| Assessment readiness | Implemented dashboard and APIs | A formal architecture/runbook/demo package | This guide and README links |
+| Requirement | Implemented behavior | Evidence and explanation |
+|---|---|---|
+| Fleet overview | Dashboard and APIs provide 12 AMRs and 2 AGVs | Fleet panel and `/api/fleet/summary` |
+| AMR-07 incidents | Separate obstruction, localization, communication-loss, and low-battery scenarios | Troubleshooting panel, incident details, logs, and alerts |
+| MQTT | Optional Paho/Mosquitto connection, validated topics, status API | MQTT guide; broker and physical robot connectivity are not implied |
+| PLC/conveyor | Software model enforces faults, E-stop, reset, tote, and transfer interlocks | PLC guide and API; conveyor restart requires explicit operator action |
+| PLC_READY handshake | `Conv2_Running AND NOT Conv2_TotePresent AND NOT EStop_Active` | PLC panel shows the handshake separately from conveyor start interlocks |
+| AGV transfer | Transfer requests are accepted or rejected against current modeled state | Transfer history and transfer-station status |
+| Logs and escalation | Timestamped evidence, troubleshooting steps, customer templates, and escalation guidance | Assessment preparation and customer communication guides |
+| Networking fundamentals | Linux/network command references and SSH/firewall diagnostic sequence | Linux/networking guide and assessment preparation guide |
+
+This is a software simulation. The repository does not include evidence of physical robot, PLC, customer-network, or site testing.
 
 ## Updated architecture
 
@@ -67,7 +67,7 @@ The browser never directly simulates MQTT or PLC telemetry. It calls FastAPI; ba
 2. The log API validates filters and pagination.
 3. Scenario activation creates or reuses an incident and related operational alert.
 4. Investigation and recovery endpoints record outcomes and require scenario-specific state verification.
-5. Fronted panels poll or refresh API responses.
+5. Frontend panels poll or refresh API responses.
 
 ## API endpoint reference
 
@@ -157,7 +157,7 @@ python -m uvicorn app.main:app --reload
 Optional isolated database:
 
 ```powershell
-$env:ROBOTICS_DATABASE_URL = "sqlite:///C:/temp/robotics-step11.db"
+$env:ROBOTICS_DATABASE_URL = "sqlite:///C:/temp/robotics-assessment.db"
 $env:MQTT_ENABLED = "false"
 python -m uvicorn app.main:app --reload
 ```
@@ -192,6 +192,31 @@ Set `MQTT_ENABLED=true` in `backend/.env` only when the local broker is availabl
 ## Practical assessment demo
 
 Use an isolated database and do not activate live scenarios against the development database.
+
+### Stage the two-AGV assignment scenario
+
+A fresh fleet puts both AGVs at `Transfer Station` with `Waiting for PLC_READY` tasks. To reproduce the assignment's shared `PLC_READY` wait, point the backend at the temporary assessment database described above and initialize the fleet. Do not initialize or alter the development database while presenting the staged state. Keep simulation stopped while presenting this state.
+
+```powershell
+Invoke-RestMethod -Method Post http://127.0.0.1:8000/api/fleet/initialize
+$robots = Invoke-RestMethod http://127.0.0.1:8000/api/robots
+foreach ($agv in $robots | Where-Object { $_.robot_type -eq "AGV" }) {
+  $body = @{
+    robot_code = $agv.robot_code
+    robot_type = $agv.robot_type
+    status = $agv.status
+    battery_level = $agv.battery_level
+    ip_address = $agv.ip_address
+    current_location = "Transfer Station"
+    current_task = "Waiting for PLC_READY"
+  } | ConvertTo-Json
+  Invoke-RestMethod -Method Put `
+    -Uri "http://127.0.0.1:8000/api/robots/$($agv.id)" `
+    -ContentType application/json -Body $body
+}
+```
+
+With the PLC in its default stopped state, `PLC_READY` is false and both staged AGVs appear as waiting. The assignment's `TRANSFER_2`, dashboard's `Transfer Station`, and API station code `TRANSFER-01` are simulator labels for the same handoff.
 
 1. **Fleet overview:** Show 14 robots and the backend/MQTT status distinction.
 2. **AMR-07 incident:** Activate the obstruction scenario through the Troubleshooting panel.
