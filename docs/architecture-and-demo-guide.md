@@ -216,7 +216,7 @@ foreach ($agv in $robots | Where-Object { $_.robot_type -eq "AGV" }) {
 }
 ```
 
-With the PLC in its default stopped state, `PLC_READY` is false and both staged AGVs appear as waiting. The assignment's `TRANSFER_2`, dashboard's `Transfer Station`, and API station code `TRANSFER-01` are simulator labels for the same handoff.
+With the PLC in its default stopped state, `PLC_READY` is false and both staged AGVs remain waiting at the transfer station, even while simulation ticks run. Once the conveyor is explicitly started and `PLC_READY` is true, the simulator passes each waiting AGV through the existing transfer checks; it records no completed transfer while the handshake is false. The assignment's `TRANSFER_2`, dashboard's `Transfer Station`, and API station code `TRANSFER-01` are simulator labels for the same handoff.
 
 1. **Fleet overview:** Show 14 robots and the backend/MQTT status distinction.
 2. **AMR-07 incident:** Activate the obstruction scenario through the Troubleshooting panel.
@@ -258,7 +258,6 @@ Use real dashboard clicks and real API responses. Do not manipulate the DOM or c
 ## Documentation set
 
 - [Remote troubleshooting runbook](remote-troubleshooting-runbook.md)
-- [Linux and networking diagnostics](linux-networking-diagnostics.md)
 - [MQTT troubleshooting](mqtt-troubleshooting-guide.md)
 - [PLC and conveyor troubleshooting](plc-conveyor-troubleshooting.md)
 - [Customer communication and escalation](customer-communication-and-escalation.md)
