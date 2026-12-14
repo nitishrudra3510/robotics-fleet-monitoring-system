@@ -76,6 +76,34 @@ def test_delete_robot(client: TestClient) -> None:
     assert client.get(f"/api/robots/{robot_id}").status_code == 404
 
 
+def test_delete_robot_preserves_logs_and_clears_robot_reference(
+    client: TestClient,
+) -> None:
+    created = client.post(
+        "/api/robots",
+        json={"robot_code": "AMR-LOG-DELETE", "robot_type": "AMR"},
+    )
+    robot_id = created.json()["id"]
+    logged = client.post(
+        "/api/logs",
+        json={
+            "robot_id": "AMR-LOG-DELETE",
+            "severity": "INFO",
+            "component": "task",
+            "event_code": "ROBOT_DELETE_TEST",
+            "message": "Log retained after robot deletion.",
+        },
+    )
+    assert logged.status_code == 201
+
+    deleted = client.delete(f"/api/robots/{robot_id}")
+
+    assert deleted.status_code == 204
+    log = client.get(f"/api/logs/{logged.json()['id']}").json()
+    assert log["robot_id"] is None
+    assert log["event_code"] == "ROBOT_DELETE_TEST"
+
+
 def test_duplicate_robot_code_returns_conflict(client: TestClient) -> None:
     payload = {"robot_code": "AMR-DUP-01", "robot_type": "AMR"}
     assert client.post("/api/robots", json=payload).status_code == 201

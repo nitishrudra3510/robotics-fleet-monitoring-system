@@ -102,7 +102,7 @@ Open a second PowerShell window:
 
 ```powershell
 cd frontend
-npm install
+npm ci
 npm.cmd run dev
 ```
 
@@ -303,7 +303,7 @@ Use this structure:
 4. **AMR-07:** localization, communication and battery are three separate issues.
 5. **AGVs:** both share a transfer-station PLC_READY handoff.
 6. **Safety:** faults and E-stop stop or prevent conveyor operation; reset does not restart.
-7. **Verification:** 65 backend tests and focused workflow tests verify fleet, MQTT, PLC and recovery behavior.
+7. **Verification:** the current backend suite covers fleet, MQTT, PLC, authentication, CSRF, expiry and recovery behavior.
 8. **Boundary:** no physical hardware or customer network was tested.
 
 ## Useful API endpoints

@@ -19,6 +19,8 @@ export default function PLCPanel({
   busyAction,
   actionError,
   actionSuccess,
+  authEnabled,
+  authenticated,
   onModeChange,
   onStart,
   onStop,
@@ -26,6 +28,27 @@ export default function PLCPanel({
   onReleaseEmergencyStop,
   onReset,
 }) {
+  const conveyorIsNewer = Boolean(
+    plc
+    && conveyor?.updated_at
+    && Date.parse(conveyor.updated_at) > Date.parse(plc.updated_at),
+  );
+  const plcReady = conveyorIsNewer ? conveyor.plc_ready : plc?.plc_ready;
+  const motorState = conveyorIsNewer
+    ? conveyor?.motor_state ?? plc?.conveyor_motor_state
+    : plc?.conveyor_motor_state ?? conveyor?.motor_state;
+  const sensorState = conveyorIsNewer
+    ? conveyor?.sensor_state ?? plc?.conveyor_sensor_state
+    : plc?.conveyor_sensor_state ?? conveyor?.sensor_state;
+  const totePresent = conveyorIsNewer
+    ? conveyor?.sensor_tote_present ?? plc?.sensor_tote_present
+    : plc?.sensor_tote_present ?? conveyor?.sensor_tote_present;
+  const emergencyStopActive = conveyorIsNewer
+    ? conveyor?.emergency_stop_active ?? plc?.emergency_stop_active
+    : plc?.emergency_stop_active ?? conveyor?.emergency_stop_active;
+  const transferStationReady = conveyorIsNewer
+    ? conveyor?.transfer_station_ready ?? plc?.transfer_station_ready
+    : plc?.transfer_station_ready ?? conveyor?.transfer_station_ready;
   const activeCriticalFault = faults?.some(
     (fault) => fault.active && fault.severity === 'critical' && fault.fault_code !== 'E_STOP_ACTIVE',
   );
@@ -43,20 +66,23 @@ export default function PLCPanel({
     && plc.connected
     && plc.health === 'ONLINE'
     && plc.mode === 'AUTO'
-    && !plc.emergency_stop_active
+    && !emergencyStopActive
     && !plc.manual_reset_required
-    && plc.conveyor_sensor_state === 'CLEAR'
-    && plc.transfer_station_ready
-    && !plc.sensor_tote_present
+    && sensorState === 'CLEAR'
+    && transferStationReady
+    && !totePresent
     && conveyor?.can_start
-    && conveyor.motor_state !== 'RUNNING',
+    && motorState !== 'RUNNING',
   );
-  const commandDisabled = Boolean(busyAction);
+  const commandDisabled = Boolean(
+    busyAction || (authEnabled && !authenticated),
+  );
   const waitingAgvs = robots?.filter(
     (robot) => robot.robot_type === 'AGV'
       && robot.current_location === 'Transfer Station'
+      && robot.current_task === 'Waiting for PLC_READY'
       && plc
-      && !plc.plc_ready,
+      && !plcReady,
   ) || [];
 
   return (
@@ -86,8 +112,8 @@ export default function PLCPanel({
           <div className="plc-state-grid">
             <StateTile
               label="PLC_READY handshake"
-              value={plc.plc_ready ? 'READY' : 'NOT READY'}
-              tone={plc.plc_ready ? 'good' : 'bad'}
+              value={plcReady ? 'READY' : 'NOT READY'}
+              tone={plcReady ? 'good' : 'bad'}
             />
             <StateTile
               label="PLC connection"
@@ -97,28 +123,28 @@ export default function PLCPanel({
             <StateTile label="Operating mode" value={plc.mode} />
             <StateTile
               label="Conveyor motor"
-              value={conveyor?.motor_state || plc.conveyor_motor_state}
-              tone={conveyor?.motor_state === 'RUNNING' || plc.conveyor_motor_state === 'RUNNING' ? 'good' : 'neutral'}
+              value={motorState}
+              tone={motorState === 'RUNNING' ? 'good' : 'neutral'}
             />
             <StateTile
               label="Sensor"
-              value={conveyor?.sensor_state || plc.conveyor_sensor_state}
-              tone={plc.conveyor_sensor_state === 'FAULT' ? 'bad' : 'neutral'}
+              value={sensorState}
+              tone={sensorState === 'FAULT' ? 'bad' : 'neutral'}
             />
             <StateTile
               label="Tote present"
-              value={plc.sensor_tote_present ? 'Present' : 'Clear'}
-              tone={plc.sensor_tote_present ? 'warn' : 'good'}
+              value={totePresent ? 'Present' : 'Clear'}
+              tone={totePresent ? 'warn' : 'good'}
             />
             <StateTile
               label="Emergency stop"
-              value={plc.emergency_stop_active ? 'ACTIVE' : 'Clear'}
-              tone={plc.emergency_stop_active ? 'bad' : 'good'}
+              value={emergencyStopActive ? 'ACTIVE' : 'Clear'}
+              tone={emergencyStopActive ? 'bad' : 'good'}
             />
             <StateTile
               label="Transfer station"
-              value={plc.transfer_station_ready ? 'Ready' : 'Unavailable'}
-              tone={plc.transfer_station_ready ? 'good' : 'warn'}
+              value={transferStationReady ? 'Ready' : 'Unavailable'}
+              tone={transferStationReady ? 'good' : 'warn'}
             />
           </div>
 

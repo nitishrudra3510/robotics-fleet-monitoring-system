@@ -29,6 +29,13 @@ files or source control.
 | `ROBOTICS_SIMULATION_INTERVAL_SECONDS` | `5` |
 | `MQTT_ENABLED` | `false` |
 | `CORS_ALLOWED_ORIGINS` | The exact frontend origin, e.g. `https://<your-static-site>.onrender.com` |
+| `ROBOTICS_AUTH_ENABLED` | `true` for protected mutation routes |
+| `ROBOTICS_ENVIRONMENT` | `production` for Render |
+| `ROBOTICS_AUTH_USERNAME` | Bootstrap operator username |
+| `ROBOTICS_AUTH_PASSWORD` | Strong password, at least 12 characters |
+| `ROBOTICS_SESSION_TTL_MINUTES` | Session lifetime, default `480` |
+| `ROBOTICS_COOKIE_SECURE` | `true` for HTTPS |
+| `ROBOTICS_COOKIE_SAMESITE` | `none` for cross-origin HTTPS frontend/backend |
 
 ### Frontend
 
@@ -84,9 +91,14 @@ robots, a PLC, or a customer network.
 
 ## Production security blocker
 
-The current API has no authentication or authorization, while exposing
-write-capable robot, alert, simulation, troubleshooting, and PLC routes. CORS
-is a browser policy, not API access control. Therefore this configuration is
-for deployment preparation or a controlled simulation demo only; **do not
-use it for a public production system or connect it to real equipment** until
-authentication, authorization, and an operational security review are added.
+When `ROBOTICS_AUTH_ENABLED=true`, mutating REST routes require a valid
+HttpOnly session cookie and `X-CSRF-Token`. Read-only routes remain available.
+The frontend obtains the CSRF token from login and `/api/auth/me`.
+Configure credentials only through backend environment variables and never use
+`VITE_*` variables for passwords or session secrets.
+
+This session guard is not a complete identity-provider, authorization, audit,
+or secrets-management solution. CORS is a browser policy, not API access
+control. Use the deployment only as a controlled simulation demo and do not
+connect it to real equipment until enterprise authentication, authorization,
+password recovery, and an operational security review are added.

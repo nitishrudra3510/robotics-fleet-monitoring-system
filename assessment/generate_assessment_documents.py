@@ -33,10 +33,35 @@ def clean_markdown(line: str) -> str:
     return line
 
 
+def split_markdown_table_row(line: str) -> list[str]:
+    return [cell.strip() for cell in line.strip().strip("|").split("|")]
+
+
+def is_markdown_table_separator(line: str) -> bool:
+    cells = split_markdown_table_row(line)
+    return bool(cells) and all(
+        set(cell.replace(":", "").strip()) <= {"-"}
+        for cell in cells
+    )
+
+
+def markdown_table_rows(lines: list[str], start: int) -> tuple[list[list[str]], int]:
+    rows: list[list[str]] = []
+    index = start
+    while index < len(lines) and lines[index].startswith("|"):
+        line = lines[index]
+        if not is_markdown_table_separator(line):
+            rows.append(split_markdown_table_row(line))
+        index += 1
+    return rows, index
+
+
 def add_docx_markdown(document: Document, lines: list[str]) -> None:
     in_code = False
     code_lines: list[str] = []
-    for line in lines:
+    index = 0
+    while index < len(lines):
+        line = lines[index]
         if line.startswith("```"):
             if in_code:
                 paragraph = document.add_paragraph()
@@ -47,11 +72,25 @@ def add_docx_markdown(document: Document, lines: list[str]) -> None:
                 in_code = False
             else:
                 in_code = True
+            index += 1
             continue
         if in_code:
             code_lines.append(line)
+            index += 1
             continue
         if not line.strip():
+            index += 1
+            continue
+        if line.startswith("|"):
+            rows, index = markdown_table_rows(lines, index)
+            if rows:
+                table = document.add_table(rows=len(rows), cols=len(rows[0]))
+                table.style = "Table Grid"
+                for row_index, row in enumerate(rows):
+                    for column_index, cell_text in enumerate(row):
+                        table.cell(row_index, column_index).text = clean_markdown(
+                            cell_text
+                        )
             continue
         if line.startswith("# "):
             document.add_heading(clean_markdown(line), level=1)
@@ -67,6 +106,7 @@ def add_docx_markdown(document: Document, lines: list[str]) -> None:
             run.italic = True
         else:
             document.add_paragraph(clean_markdown(line))
+        index += 1
 
 
 def build_docx() -> None:
@@ -115,7 +155,9 @@ def build_pdf() -> None:
     in_code = False
     code_lines: list[str] = []
     lines = MARKDOWN_PATH.read_text(encoding="utf-8").splitlines()
-    for line in lines:
+    index = 0
+    while index < len(lines):
+        line = lines[index]
         if line.startswith("```"):
             if in_code:
                 story.append(Preformatted("\n".join(code_lines), styles["Code"]))
@@ -124,11 +166,14 @@ def build_pdf() -> None:
                 in_code = False
             else:
                 in_code = True
+            index += 1
             continue
         if in_code:
             code_lines.append(line)
+            index += 1
             continue
         if not line.strip():
+            index += 1
             continue
         if line.startswith("# "):
             story.append(Paragraph(clean_markdown(line), title_style))
@@ -142,11 +187,39 @@ def build_pdf() -> None:
             quote = clean_markdown(line[2:])
             story.append(Paragraph(f"<i>{quote}</i>", body_style))
         elif line.startswith("|"):
+            rows, index = markdown_table_rows(lines, index)
+            if rows:
+                table = Table(
+                    [[clean_markdown(cell) for cell in row] for row in rows],
+                    repeatRows=1,
+                    hAlign="LEFT",
+                )
+                table.setStyle(
+                    TableStyle(
+                        [
+                            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#e2e8f0")),
+                            ("TEXTCOLOR", (0, 0), (-1, 0), colors.HexColor("#0f172a")),
+                            ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                            ("FONTNAME", (0, 1), (-1, -1), "Helvetica"),
+                            ("FONTSIZE", (0, 0), (-1, -1), 8),
+                            ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#94a3b8")),
+                            ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                            ("LEFTPADDING", (0, 0), (-1, -1), 4),
+                            ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+                            ("TOPPADDING", (0, 0), (-1, -1), 3),
+                            ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+                        ]
+                    )
+                )
+                story.append(table)
+                story.append(Spacer(1, 6))
             continue
         elif line.startswith("---"):
+            index += 1
             continue
         else:
             story.append(Paragraph(clean_markdown(line), body_style))
+        index += 1
 
     doc = SimpleDocTemplate(
         str(PDF_PATH),

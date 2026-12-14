@@ -32,7 +32,6 @@
 
 - `docs/assessment-preparation-guide.md`
 - `docs/remote-troubleshooting-runbook.md`
-- `docs/linux-networking-diagnostics.md`
 - `docs/mqtt-troubleshooting-guide.md`
 - `docs/plc-conveyor-troubleshooting.md`
 - `docs/customer-communication-and-escalation.md`
@@ -47,6 +46,7 @@ cd backend
 .\\.venv\\Scripts\\python.exe -m pip check
 
 cd ..\frontend
+npm.cmd ci
 npm.cmd run build
 ```
 

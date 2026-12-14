@@ -297,7 +297,6 @@ class PLCService:
         now = datetime.now(timezone.utc)
         accepted = reason is None
         if accepted:
-            state.sensor_tote_present = True
             state.sensor_tote_present = False
             state.updated_at = now
             agv.updated_at = now
@@ -338,7 +337,11 @@ class PLCService:
 
     def simulate_agv_arrival(
         self, session: Session, agv: Robot
-    ) -> TransferOutcome:
+    ) -> TransferOutcome | None:
+        state = self._get_state(session)
+        if not self._plc_ready(state):
+            return None
+
         tote_code = (
             f"SIM-{agv.robot_code}-"
             f"{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S%f')}"

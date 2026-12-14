@@ -59,6 +59,22 @@ def test_plc_default_state_and_conveyor_interlocks(client: TestClient) -> None:
     assert conveyor.json()["interlock_reasons"] == []
 
 
+def test_conveyor_start_and_stop_update_plc_ready(client: TestClient) -> None:
+    started = client.post("/api/plc/conveyor/start")
+
+    assert started.status_code == 200
+    assert started.json()["motor_state"] == "RUNNING"
+    assert started.json()["plc_ready"] is True
+    assert client.get("/api/plc/status").json()["plc_ready"] is True
+
+    stopped = client.post("/api/plc/conveyor/stop")
+
+    assert stopped.status_code == 200
+    assert stopped.json()["motor_state"] == "STOPPED"
+    assert stopped.json()["plc_ready"] is False
+    assert client.get("/api/plc/status").json()["plc_ready"] is False
+
+
 @pytest.mark.parametrize(
     ("motor_state", "tote_present", "emergency_stop_active", "expected_ready"),
     [
@@ -362,6 +378,89 @@ def test_agv_simulation_records_success_and_does_not_claim_rejected_delivery(
     assert client.get("/api/plc/transfers").json()[0]["accepted"] is False
 
 
+def test_waiting_agvs_remain_blocked_until_plc_ready(
+    client: TestClient,
+    test_app,
+) -> None:
+    client.post("/api/fleet/initialize")
+    simulate_tick(
+        test_app.state.session_factory,
+        test_app.state.mqtt_service.publish_robot_state,
+        test_app.state.plc_service.simulate_agv_arrival,
+        test_app.state.plc_service.publish_simulated_transfer,
+    )
+
+    waiting = {
+        robot["robot_code"]: robot
+        for robot in client.get("/api/robots?robot_type=AGV").json()
+    }
+    assert all(
+        robot["status"] == "idle"
+        and robot["current_location"] == "Transfer Station"
+        and robot["current_task"] == "Waiting for PLC_READY"
+        for robot in waiting.values()
+    )
+    assert client.get("/api/plc/transfers").json() == []
+
+    started = client.post("/api/plc/conveyor/start")
+    assert started.status_code == 200
+    assert started.json()["plc_ready"] is True
+    simulate_tick(
+        test_app.state.session_factory,
+        test_app.state.mqtt_service.publish_robot_state,
+        test_app.state.plc_service.simulate_agv_arrival,
+        test_app.state.plc_service.publish_simulated_transfer,
+    )
+
+    transfers = client.get("/api/plc/transfers").json()
+    assert {event["agv_code"] for event in transfers} == {"AGV-01", "AGV-02"}
+    assert all(event["accepted"] is True for event in transfers)
+    completed = {
+        robot["robot_code"]: robot
+        for robot in client.get("/api/robots?robot_type=AGV").json()
+    }
+    assert all(robot["current_task"] is None for robot in completed.values())
+
+
+def test_agv_arrival_waits_without_creating_rejected_transfer(
+    client: TestClient,
+    test_app,
+) -> None:
+    agv = create_agv(
+        client,
+        location="Aisle 4",
+        status="moving",
+        task="Move to: Transfer Station",
+    )
+
+    simulate_tick(
+        test_app.state.session_factory,
+        test_app.state.mqtt_service.publish_robot_state,
+        test_app.state.plc_service.simulate_agv_arrival,
+        test_app.state.plc_service.publish_simulated_transfer,
+    )
+
+    waiting = client.get(f"/api/robots/{agv['id']}").json()
+    assert waiting["status"] == "idle"
+    assert waiting["current_location"] == "Transfer Station"
+    assert waiting["current_task"] == "Waiting for PLC_READY"
+    assert client.get("/api/plc/transfers").json() == []
+
+    assert client.post("/api/plc/conveyor/start").json()["plc_ready"] is True
+    simulate_tick(
+        test_app.state.session_factory,
+        test_app.state.mqtt_service.publish_robot_state,
+        test_app.state.plc_service.simulate_agv_arrival,
+        test_app.state.plc_service.publish_simulated_transfer,
+    )
+
+    transfers = client.get("/api/plc/transfers").json()
+    assert len(transfers) == 1
+    assert transfers[0]["agv_code"] == "AGV-01"
+    assert transfers[0]["accepted"] is True
+    assert client.get(f"/api/robots/{agv['id']}").json()["current_task"] is None
+
+
 def test_tote_present_blocks_plc_ready_and_conveyor_start(
     client: TestClient,
     test_app,
@@ -381,6 +480,25 @@ def test_tote_present_blocks_plc_ready_and_conveyor_start(
     assert conveyor["plc_ready"] is False
     assert conveyor["sensor_tote_present"] is True
     assert conveyor["sensor_state"] == "BLOCKED"
+    assert "conveyor sensor detects a tote" in conveyor["interlock_reasons"]
+    assert client.post("/api/plc/conveyor/start").status_code == 409
+
+
+def test_reset_does_not_bypass_tote_interlock(client: TestClient, test_app) -> None:
+    with test_app.state.session_factory() as session:
+        state = session.get(PLCState, 1)
+        state.sensor_tote_present = True
+        state.manual_reset_required = True
+        session.commit()
+
+    reset = client.post("/api/plc/reset")
+
+    assert reset.status_code == 200
+    assert reset.json()["manual_reset_required"] is False
+    assert reset.json()["conveyor_motor_state"] == "STOPPED"
+    assert reset.json()["plc_ready"] is False
+    conveyor = client.get("/api/plc/conveyor").json()
+    assert conveyor["can_start"] is False
     assert "conveyor sensor detects a tote" in conveyor["interlock_reasons"]
     assert client.post("/api/plc/conveyor/start").status_code == 409
 

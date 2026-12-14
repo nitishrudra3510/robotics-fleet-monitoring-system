@@ -1,6 +1,7 @@
 const configuredBaseUrl = import.meta.env.VITE_API_BASE_URL;
 const defaultBaseUrl = import.meta.env.DEV ? 'http://127.0.0.1:8000' : '';
 export const API_BASE_URL = (configuredBaseUrl || defaultBaseUrl).replace(/\/+$/, '');
+let csrfToken = null;
 
 export class ApiError extends Error {
   constructor(message, status = null) {
@@ -27,11 +28,19 @@ function formatDetail(detail, status) {
 
 async function request(path, { method = 'GET', body, signal } = {}) {
   let response;
+  const headers = {};
+  if (body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+  }
+  if (method !== 'GET' && csrfToken) {
+    headers['X-CSRF-Token'] = csrfToken;
+  }
   try {
     response = await fetch(`${API_BASE_URL}${path}`, {
       method,
       signal,
-      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      headers: Object.keys(headers).length ? headers : undefined,
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch (error) {
@@ -97,6 +106,21 @@ export async function fetchDashboardSnapshot(signal) {
 }
 
 export const api = {
+  authMe: () => request('/api/auth/me').then((status) => {
+    csrfToken = status.csrf_token || null;
+    return status;
+  }),
+  login: (username, password) => request('/api/auth/login', {
+    method: 'POST',
+    body: { username, password },
+  }).then((status) => {
+    csrfToken = status.csrf_token || null;
+    return status;
+  }),
+  logout: () => request('/api/auth/logout', { method: 'POST' }).then((status) => {
+    csrfToken = null;
+    return status;
+  }),
   setPlcMode: (mode) => request('/api/plc/mode', { method: 'POST', body: { mode } }),
   startConveyor: () => request('/api/plc/conveyor/start', { method: 'POST' }),
   stopConveyor: () => request('/api/plc/conveyor/stop', { method: 'POST' }),
