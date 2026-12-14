@@ -80,6 +80,18 @@ class MQTTSettings:
     client_id: str
 
 
+@dataclass(frozen=True)
+class AuthSettings:
+    enabled: bool
+    environment: str
+    username: str | None
+    password: str | None
+    password_hash: str | None
+    session_ttl_minutes: int
+    cookie_secure: bool
+    cookie_samesite: str
+
+
 def load_mqtt_settings(
     environment: Mapping[str, str] | None = None,
 ) -> MQTTSettings:
@@ -110,4 +122,142 @@ def load_mqtt_settings(
         username=values.get("MQTT_USERNAME") or None,
         password=values.get("MQTT_PASSWORD") or None,
         client_id=client_id,
+    )
+
+
+def load_api_key(environment: Mapping[str, str] | None = None) -> str | None:
+    values = os.environ if environment is None else environment
+    api_key = values.get("ROBOTICS_API_KEY")
+    if api_key is None:
+        return None
+    api_key = api_key.strip()
+    if not api_key:
+        return None
+    if len(api_key) > 256:
+        raise ValueError("ROBOTICS_API_KEY must contain at most 256 characters.")
+    return api_key
+
+
+def load_auth_settings(
+    environment: Mapping[str, str] | None = None,
+) -> AuthSettings:
+    values = os.environ if environment is None else environment
+    enabled_value = values.get("ROBOTICS_AUTH_ENABLED", "false").strip().lower()
+    if enabled_value not in {"true", "false", "1", "0", "yes", "no", "on", "off"}:
+        raise ValueError("ROBOTICS_AUTH_ENABLED must be a boolean value.")
+    enabled = enabled_value in {"true", "1", "yes", "on"}
+    environment = values.get("ROBOTICS_ENVIRONMENT", "development").strip().lower()
+    if environment not in {"development", "test", "production"}:
+        raise ValueError(
+            "ROBOTICS_ENVIRONMENT must be development, test, or production."
+        )
+
+    try:
+        ttl = int(values.get("ROBOTICS_SESSION_TTL_MINUTES", "480"))
+    except ValueError as error:
+        raise ValueError(
+            "ROBOTICS_SESSION_TTL_MINUTES must be an integer."
+        ) from error
+    if not 1 <= ttl <= 10080:
+        raise ValueError(
+            "ROBOTICS_SESSION_TTL_MINUTES must be between 1 and 10080."
+        )
+
+    secure_value = values.get("ROBOTICS_COOKIE_SECURE", "false").strip().lower()
+    if secure_value not in {"true", "false", "1", "0", "yes", "no", "on", "off"}:
+        raise ValueError("ROBOTICS_COOKIE_SECURE must be a boolean value.")
+    cookie_secure = secure_value in {"true", "1", "yes", "on"}
+
+    cookie_samesite = values.get(
+        "ROBOTICS_COOKIE_SAMESITE", "lax"
+    ).strip().lower()
+    if cookie_samesite not in {"lax", "strict", "none"}:
+        raise ValueError(
+            "ROBOTICS_COOKIE_SAMESITE must be lax, strict, or none."
+        )
+    if cookie_samesite == "none" and not cookie_secure:
+        raise ValueError(
+            "ROBOTICS_COOKIE_SECURE must be true when SameSite is none."
+        )
+
+    username = values.get("ROBOTICS_AUTH_USERNAME") or None
+    password = values.get("ROBOTICS_AUTH_PASSWORD") or None
+    password_hash = values.get("ROBOTICS_AUTH_PASSWORD_HASH") or None
+    if password_hash is not None:
+        try:
+            algorithm, iterations_text, salt, digest = password_hash.split("$", 3)
+            iterations = int(iterations_text)
+        except (ValueError, AttributeError) as error:
+            raise ValueError(
+                "ROBOTICS_AUTH_PASSWORD_HASH must use the PBKDF2 hash format."
+            ) from error
+        if (
+            algorithm != "pbkdf2_sha256"
+            or iterations < 200_000
+            or not salt
+            or not digest
+        ):
+            raise ValueError(
+                "ROBOTICS_AUTH_PASSWORD_HASH must use the supported PBKDF2 format "
+                "with at least 200000 iterations."
+            )
+
+    if enabled:
+        if username is None:
+            raise ValueError(
+                "ROBOTICS_AUTH_USERNAME is required when authentication is enabled."
+            )
+        if password is None and password_hash is None:
+            raise ValueError(
+                "ROBOTICS_AUTH_PASSWORD or ROBOTICS_AUTH_PASSWORD_HASH is required "
+                "when authentication is enabled."
+            )
+        if password is not None and len(password) < 12:
+            raise ValueError(
+                "ROBOTICS_AUTH_PASSWORD must contain at least 12 characters."
+            )
+        if password is not None and environment == "production" and len(password) < 16:
+            raise ValueError(
+                "ROBOTICS_AUTH_PASSWORD must contain at least 16 characters "
+                "in production."
+            )
+
+    if environment == "production":
+        if not enabled:
+            raise ValueError(
+                "ROBOTICS_AUTH_ENABLED must be true in production."
+            )
+        if not cookie_secure:
+            raise ValueError(
+                "ROBOTICS_COOKIE_SECURE must be true in production."
+            )
+        configured_origins = values.get("CORS_ALLOWED_ORIGINS")
+        if not configured_origins:
+            raise ValueError(
+                "CORS_ALLOWED_ORIGINS must configure exact HTTPS origins "
+                "in production."
+            )
+        for origin in configured_origins.split(","):
+            origin = origin.strip().rstrip("/")
+            parsed = urlsplit(origin)
+            if parsed.scheme != "https":
+                raise ValueError(
+                    "CORS_ALLOWED_ORIGINS must contain only HTTPS origins "
+                    "in production."
+                )
+            if parsed.hostname in {None, "*"}:
+                raise ValueError(
+                    "CORS_ALLOWED_ORIGINS must not contain wildcard origins "
+                    "in production."
+                )
+
+    return AuthSettings(
+        enabled=enabled,
+        environment=environment,
+        username=username,
+        password=password,
+        password_hash=password_hash,
+        session_ttl_minutes=ttl,
+        cookie_secure=cookie_secure,
+        cookie_samesite=cookie_samesite,
     )

@@ -283,11 +283,11 @@ The UI calls FastAPI. FastAPI reads/writes SQLite, simulator, PLC, and optional 
 
 Verified project example:
 
-- I built a software model where PLC fault or E-stop could stop the conveyor.
-- The initial implementation exposed a readiness signal that was partly conflated with start interlocks.
-- The evidence defect was that a stopped conveyor could no longer be distinguished from the exact PLC_READY handshake.
-- I separated the exact assignment expression from the full `can_start` interlock list.
-- I added focused tests for running, tote-present, and E-stop combinations plus fault/reset recovery.
+- The software model implements PLC fault and E-stop conditions that stop the conveyor.
+- The exact PLC_READY handshake is kept separate from the full `can_start` interlock result.
+- `PLC_READY` uses the assignment formula, while `can_start` additionally checks mode,
+  health, faults, reset latch, sensor health, station readiness and E-stop state.
+- Focused tests cover running, tote-present, E-stop, fault, reset and recovery behavior.
 - The corrected behavior keeps the conveyor stopped after reset and requires explicit start.
 
 This is a software-only project example. Do not present it as real PLC, robot, or warehouse experience.

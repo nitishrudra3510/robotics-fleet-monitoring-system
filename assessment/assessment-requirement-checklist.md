@@ -35,12 +35,13 @@
 | Real-experience answer | Requiring physical action | Candidate must use genuine personal experience |
 | `[AI]` disclosure | Completed draft | Candidate must review and truthfully rewrite |
 | Sharing instructions and recipient | Documented | `hr@aurm.in`; no share/submission performed |
-| Original PDF page-by-page verification | Blocked | PDF absent from workspace and likely local folders |
+| Available assessment PDF/DOCX/Markdown verification | Completed | The generated PDF and DOCX contain the same packaged assessment content as the Markdown draft |
+| Original external AURM assignment PDF page-by-page verification | Blocked | The supplied workspace PDF is an assessment deliverable, not a complete independent original brief |
 | Saved assignment HTML/chat overview | Completed reference | `C:\Users\nitis\Downloads\Robotics Support Specialist.html` describes the scenario but is not a complete assignment PDF |
 
 ## Blocked items
 
-- The original PDF itself was not found.
+- The independent original AURM assignment PDF was not found; the local PDF is the generated assessment deliverable.
 - Start/end timestamps, source-log timestamps and user-specific results cannot be recovered automatically.
 - Hand-drawn photograph and recording are candidate-created physical tasks.
 - Google Doc sharing/submission cannot be performed by this workspace.

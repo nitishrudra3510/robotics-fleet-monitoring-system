@@ -119,7 +119,15 @@ function IncidentCard({ incident, busy, onInvestigate, onRecover }) {
   );
 }
 
-export default function TroubleshootingPanel({ robots, incidents, error, loading, onRefresh }) {
+export default function TroubleshootingPanel({
+  robots,
+  incidents,
+  error,
+  loading,
+  onRefresh,
+  authEnabled,
+  authenticated,
+}) {
   const [selectedRobot, setSelectedRobot] = useState('AMR-07');
   const [batteryLevel, setBatteryLevel] = useState('18');
   const [threshold, setThreshold] = useState('20');
@@ -130,6 +138,14 @@ export default function TroubleshootingPanel({ robots, incidents, error, loading
   const activeIncidents = (incidents || []).filter((item) => item.status !== 'resolved');
 
   const runAction = async (operation, successMessage) => {
+    if (authEnabled && !authenticated) {
+      setAction({
+        busy: false,
+        error: 'Sign in to activate or recover troubleshooting scenarios.',
+        success: null,
+      });
+      return;
+    }
     setAction({ busy: true, error: null, success: null });
     try {
       const result = await operation();
@@ -191,7 +207,7 @@ export default function TroubleshootingPanel({ robots, incidents, error, loading
             <button
               type="button"
               className="control-button"
-              disabled={action.busy || hasIncident('amr07_obstruction')}
+              disabled={(authEnabled && !authenticated) || action.busy || hasIncident('amr07_obstruction')}
               onClick={() => void runAction(
                 api.activateObstruction,
                 'AMR-07 obstruction scenario activated.',
@@ -202,7 +218,7 @@ export default function TroubleshootingPanel({ robots, incidents, error, loading
             <button
               type="button"
               className="control-button"
-              disabled={action.busy || hasIncident('amr07_localization')}
+              disabled={(authEnabled && !authenticated) || action.busy || hasIncident('amr07_localization')}
               onClick={() => void runAction(
                 api.activateLocalization,
                 'AMR-07 localization uncertainty scenario activated.',
@@ -213,7 +229,7 @@ export default function TroubleshootingPanel({ robots, incidents, error, loading
             <button
               type="button"
               className="control-button"
-              disabled={!robot || action.busy || hasIncident('communication_loss', selectedRobot)}
+              disabled={(authEnabled && !authenticated) || !robot || action.busy || hasIncident('communication_loss', selectedRobot)}
               onClick={() => void runAction(
                 () => api.activateCommunicationLoss(
                   selectedRobot,
@@ -276,7 +292,7 @@ export default function TroubleshootingPanel({ robots, incidents, error, loading
             <button
               type="button"
               className="control-button"
-              disabled={!robot || action.busy || hasIncident('low_battery', selectedRobot)}
+              disabled={(authEnabled && !authenticated) || !robot || action.busy || hasIncident('low_battery', selectedRobot)}
               onClick={() => void runAction(
                 () => api.activateLowBattery(
                   selectedRobot,
@@ -293,7 +309,7 @@ export default function TroubleshootingPanel({ robots, incidents, error, loading
             <button
               type="button"
               className="control-button control-button--danger"
-              disabled={action.busy || hasIncident('plc_sensor_fault')}
+              disabled={(authEnabled && !authenticated) || action.busy || hasIncident('plc_sensor_fault')}
               onClick={() => void runAction(
                 () => api.activatePlcFault('SENSOR_FAULT'),
                 'PLC sensor fault activated. Existing conveyor interlocks remain in control.',
@@ -304,7 +320,7 @@ export default function TroubleshootingPanel({ robots, incidents, error, loading
             <button
               type="button"
               className="control-button control-button--danger"
-              disabled={action.busy || hasIncident('plc_motor_fault')}
+              disabled={(authEnabled && !authenticated) || action.busy || hasIncident('plc_motor_fault')}
               onClick={() => void runAction(
                 () => api.activatePlcFault('CONVEYOR_MOTOR_FAULT'),
                 'PLC conveyor motor fault activated.',
@@ -335,7 +351,7 @@ export default function TroubleshootingPanel({ robots, incidents, error, loading
                 <IncidentCard
                   key={incident.id}
                   incident={incident}
-                  busy={action.busy}
+                  busy={action.busy || (authEnabled && !authenticated)}
                   onInvestigate={(id, outcome) => void runAction(
                     () => api.recordInvestigation(id, outcome),
                     'Investigation outcome recorded.',

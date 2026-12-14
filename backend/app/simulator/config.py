@@ -12,6 +12,7 @@ WAREHOUSE_LOCATIONS = (
     "Conveyor Zone",
     "Loading Zone",
 )
+WAITING_FOR_PLC_READY = "Waiting for PLC_READY"
 
 
 @dataclass(frozen=True)
@@ -44,13 +45,13 @@ DEFAULT_FLEET = tuple(
         robot_type="AGV",
         battery_level=88.0,
         current_location="Transfer Station",
-        current_task="Waiting for PLC_READY",
+        current_task=WAITING_FOR_PLC_READY,
     ),
     FleetRobotConfiguration(
         robot_code="AGV-02",
         robot_type="AGV",
         battery_level=76.0,
         current_location="Transfer Station",
-        current_task="Waiting for PLC_READY",
+        current_task=WAITING_FOR_PLC_READY,
     ),
 )

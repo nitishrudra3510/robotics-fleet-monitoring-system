@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.models.robot import Robot
 from app.services.robot_logs import add_robot_log
 from app.plc.service import TRANSFER_STATION_LOCATION, TransferOutcome
-from app.simulator.config import WAREHOUSE_LOCATIONS
+from app.simulator.config import WAITING_FOR_PLC_READY, WAREHOUSE_LOCATIONS
 
 SessionFactory = Callable[[], Session]
 TASK_PREFIX = "Move to: "
@@ -19,7 +19,7 @@ LOW_BATTERY_THRESHOLD = 10.0
 
 
 RobotStatePublisher = Callable[[dict[str, Any], str], None]
-AGVTransferHandler = Callable[[Session, Robot], TransferOutcome]
+AGVTransferHandler = Callable[[Session, Robot], TransferOutcome | None]
 TransferPublisher = Callable[[TransferOutcome], None]
 
 
@@ -39,6 +39,11 @@ def simulate_tick(
         for robot in robots:
             previous_status = robot.status
             previous_battery = robot.battery_level
+            waiting_for_plc_ready = (
+                robot.robot_type == "AGV"
+                and robot.current_location == TRANSFER_STATION_LOCATION
+                and robot.current_task == WAITING_FOR_PLC_READY
+            )
             robot.updated_at = now
             if robot.status in {"offline", "error"}:
                 pass
@@ -48,11 +53,27 @@ def simulate_tick(
                 )
                 if robot.battery_level >= 100.0:
                     robot.status = "idle"
-                    robot.current_task = None
+                    if not waiting_for_plc_ready:
+                        robot.current_task = None
             elif robot.battery_level <= LOW_BATTERY_THRESHOLD:
                 robot.status = "charging"
                 robot.current_location = "Charging Station"
                 robot.current_task = None
+            elif waiting_for_plc_ready:
+                if transfer_handler is not None:
+                    outcome = transfer_handler(session, robot)
+                    if outcome is not None:
+                        transfer_outcomes.append(outcome)
+                        if outcome.accepted:
+                            robot.battery_level = max(
+                                0.0, robot.battery_level - BATTERY_DRAIN_PER_MOVE
+                            )
+                            robot.current_task = None
+                        else:
+                            robot.status = "error"
+                            robot.current_task = (
+                                f"Transfer rejected: {outcome.reason}"
+                            )[:128]
             elif robot.status == "moving":
                 destination = ""
                 if robot.current_task and robot.current_task.startswith(TASK_PREFIX):
@@ -65,8 +86,15 @@ def simulate_tick(
                     and transfer_handler is not None
                 ):
                     outcome = transfer_handler(session, robot)
-                    transfer_outcomes.append(outcome)
-                    if outcome.accepted:
+                    if outcome is None:
+                        robot.current_location = destination
+                        robot.battery_level = max(
+                            0.0, robot.battery_level - BATTERY_DRAIN_PER_MOVE
+                        )
+                        robot.status = "idle"
+                        robot.current_task = WAITING_FOR_PLC_READY
+                    elif outcome.accepted:
+                        transfer_outcomes.append(outcome)
                         robot.current_location = destination
                         robot.battery_level = max(
                             0.0, robot.battery_level - BATTERY_DRAIN_PER_MOVE
@@ -74,6 +102,7 @@ def simulate_tick(
                         robot.status = "idle"
                         robot.current_task = None
                     else:
+                        transfer_outcomes.append(outcome)
                         robot.status = "error"
                         robot.current_task = (
                             f"Transfer rejected: {outcome.reason}"

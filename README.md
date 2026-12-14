@@ -64,13 +64,19 @@ scripts/    Project utility and development scripts
 
 The project includes a React/Vite dashboard, a FastAPI backend, a persistent SQLite robot fleet, deterministic fleet simulation, and optional Paho/Mosquitto messaging. The Omron PLC and conveyor behavior described below is software-simulated.
 
+## Continuous integration
+
+The GitHub Actions workflow in [`.github/workflows/ci.yml`](.github/workflows/ci.yml)
+runs backend dependency checks, Python compilation, the full pytest suite,
+locked frontend dependency installation, and the production frontend build.
+
 ## Development
 
 ### Frontend
 
 ```powershell
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
@@ -97,6 +103,20 @@ python -m uvicorn app.main:app --reload
 ```
 
 The backend runs at `http://127.0.0.1:8000`. Interactive API documentation is available at `http://127.0.0.1:8000/docs`.
+
+On macOS or Linux, use the platform's virtual-environment activation command:
+
+```sh
+cd backend
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+If port `8000` is already occupied, use `--port 8001` and set
+`VITE_API_BASE_URL=http://127.0.0.1:8001` in `frontend/.env.local`; restart
+Vite after changing the API URL.
 
 The default SQLite database is created at `backend/data/robotics_fleet.db`. Set `ROBOTICS_DATABASE_URL` to use another SQLAlchemy database URL. For example, in PowerShell:
 
@@ -163,10 +183,13 @@ The tests use temporary SQLite databases and do not write to the development dat
 The backend uses Paho MQTT to connect asynchronously to Eclipse Mosquitto. MQTT is disabled by default, so the REST API and simulator continue to work without a broker. To enable the local broker integration, copy the example configuration and start Mosquitto:
 
 ```powershell
-Copy-Item backend\.env.example backend\.env
+if (-not (Test-Path backend\.env)) { Copy-Item backend\.env.example backend\.env }
 docker compose up -d mosquitto
 docker compose ps
 ```
+
+Only copy the example if `backend\.env` does not already exist; do not overwrite
+local credentials or configuration.
 
 In `backend\.env`, set `MQTT_ENABLED=true`. The development broker is available at `127.0.0.1:1883`. Start the backend from `backend/` as shown above. Stop Mosquitto with `docker compose down`; named volumes retain broker data and logs across container restarts.
 
@@ -182,6 +205,36 @@ Backend MQTT configuration:
 | `MQTT_CLIENT_ID` | `robotics-fleet-api` | MQTT client identifier |
 
 `ROBOTICS_SIMULATION_INTERVAL_SECONDS` controls simulator timing and defaults to `5`. Never commit real MQTT credentials. The example file contains no credentials.
+
+### Secure dashboard sign-in
+
+Authentication is optional for backward-compatible local demos. Enable
+backend-managed session login by setting:
+
+```text
+ROBOTICS_AUTH_ENABLED=true
+ROBOTICS_AUTH_USERNAME=<operator username>
+ROBOTICS_AUTH_PASSWORD=<strong password with at least 12 characters>
+ROBOTICS_SESSION_TTL_MINUTES=480
+ROBOTICS_COOKIE_SECURE=true
+ROBOTICS_COOKIE_SAMESITE=none
+```
+
+Login creates an opaque HttpOnly session cookie and CSRF token. The frontend
+sends the CSRF token for mutation requests. Passwords and session secrets are
+not returned or placed in frontend bundles.
+
+There is no repository-provided demo password. Use the operator credentials
+configured locally in the ignored `backend/.env`; do not put real credentials
+in this README or in frontend environment variables.
+
+For HTTP local development use `ROBOTICS_COOKIE_SECURE=false` and
+`ROBOTICS_COOKIE_SAMESITE=lax`. Use secure cookies and `SameSite=none` only
+over HTTPS for a cross-origin frontend/backend deployment.
+
+This is application-session authentication for the controlled simulation, not
+a replacement for enterprise identity, role management, audit, or password
+reset infrastructure.
 
 ### Topic structure
 
@@ -414,11 +467,11 @@ known location, recent related logs, and recorded investigation outcomes.
 See the [Render deployment guide](docs/render-deployment-guide.md) and
 [`render.yaml`](render.yaml) for separate backend/frontend service settings,
 persistent SQLite configuration, environment variables, and deployment
-limitations. The API is currently unauthenticated; this setup is for a
-controlled simulation demo, not a public production system.
+limitations. Mutating routes can be protected with backend-managed sessions;
+without authentication settings, local-demo API access is unauthenticated.
+This setup is for a controlled simulation demo, not a public production system.
 
 - [Remote troubleshooting runbook](docs/remote-troubleshooting-runbook.md)
-- [Linux and networking diagnostics](docs/linux-networking-diagnostics.md)
 - [MQTT troubleshooting guide](docs/mqtt-troubleshooting-guide.md)
 - [PLC and conveyor troubleshooting](docs/plc-conveyor-troubleshooting.md)
 - [Customer communication and escalation](docs/customer-communication-and-escalation.md)

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import ActivityPanel from './components/dashboard/ActivityPanel.jsx';
 import LogMonitoringPanel from './components/dashboard/LogMonitoringPanel.jsx';
 import OverviewCard from './components/dashboard/OverviewCard.jsx';
@@ -54,14 +54,101 @@ function App() {
     error: null,
     success: null,
   });
+  const [authState, setAuthState] = useState({
+    checking: true,
+    enabled: false,
+    authenticated: false,
+    username: null,
+  });
+  const [loginState, setLoginState] = useState({
+    username: '',
+    password: '',
+    busy: false,
+    error: null,
+  });
+
+  useEffect(() => {
+    let active = true;
+    api.authMe()
+      .then((status) => {
+        if (active) {
+          setAuthState({
+            checking: false,
+            enabled: status.enabled,
+            authenticated: status.authenticated,
+            username: status.username || null,
+          });
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setAuthState({
+            checking: false,
+            enabled: false,
+            authenticated: false,
+            username: null,
+          });
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const login = async (event) => {
+    event.preventDefault();
+    setLoginState((current) => ({ ...current, busy: true, error: null }));
+    try {
+      const status = await api.login(loginState.username, loginState.password);
+      setAuthState({
+        checking: false,
+        enabled: status.enabled,
+        authenticated: status.authenticated,
+        username: status.username || null,
+      });
+      setLoginState({ username: '', password: '', busy: false, error: null });
+      await refresh(true);
+    } catch (error) {
+      setLoginState((current) => ({
+        ...current,
+        password: '',
+        busy: false,
+        error: error.message || 'Login failed.',
+      }));
+    }
+  };
+
+  const logout = async () => {
+    try {
+      await api.logout();
+      setAuthState((current) => ({
+        ...current,
+        authenticated: false,
+        username: null,
+      }));
+    } catch (error) {
+      setActionState((current) => ({
+        ...current,
+        error: error.message || 'Logout failed.',
+      }));
+    }
+  };
 
   const runPLCAction = async (action, request, responseKey, successMessage) => {
+    if (authState.enabled && !authState.authenticated) {
+      setActionState({
+        busy: null,
+        error: 'Sign in to use protected PLC controls.',
+        success: null,
+      });
+      return;
+    }
     setActionState({ busy: action, error: null, success: null });
     try {
       const response = await request();
       updateData({ [responseKey]: response });
-      setActionState({ busy: null, error: null, success: successMessage });
       await refresh(true);
+      setActionState({ busy: null, error: null, success: successMessage });
     } catch (error) {
       setActionState({
         busy: null,
@@ -144,6 +231,53 @@ function App() {
         mqttStatus={data.mqttStatus}
         mqttError={errors.mqttStatus}
       />
+
+      {authState.enabled && (
+        <section className="auth-strip page-width" aria-label="Dashboard authentication">
+          {authState.checking ? (
+            <span>Checking sign-in status…</span>
+          ) : authState.authenticated ? (
+            <>
+              <span>Signed in as <strong>{authState.username}</strong></span>
+              <button className="control-button" type="button" onClick={() => void logout()}>
+                Logout
+              </button>
+            </>
+          ) : (
+            <form className="login-form" onSubmit={login}>
+              <label>
+                Username
+                <input
+                  value={loginState.username}
+                  onChange={(event) => setLoginState((current) => ({
+                    ...current,
+                    username: event.target.value,
+                  }))}
+                  autoComplete="username"
+                  required
+                />
+              </label>
+              <label>
+                Password
+                <input
+                  type="password"
+                  value={loginState.password}
+                  onChange={(event) => setLoginState((current) => ({
+                    ...current,
+                    password: event.target.value,
+                  }))}
+                  autoComplete="current-password"
+                  required
+                />
+              </label>
+              <button className="control-button control-button--primary" type="submit" disabled={loginState.busy}>
+                {loginState.busy ? 'Signing in…' : 'Sign in'}
+              </button>
+              {loginState.error && <span className="inline-error" role="alert">{loginState.error}</span>}
+            </form>
+          )}
+        </section>
+      )}
 
       <main>
         <section className="hero page-width" aria-labelledby="hero-title">
@@ -285,6 +419,8 @@ function App() {
             busyAction={actionState.busy}
             actionError={actionState.error}
             actionSuccess={actionState.success}
+            authEnabled={authState.enabled}
+            authenticated={authState.authenticated}
             onModeChange={(mode) => void runPLCAction(
               'mode',
               () => api.setPlcMode(mode),
@@ -337,6 +473,8 @@ function App() {
           incidents={data.incidents}
           error={errors.incidents}
           loading={loading}
+          authEnabled={authState.enabled}
+          authenticated={authState.authenticated}
           onRefresh={() => refresh(true)}
         />
         <LogMonitoringPanel robots={data.robots} summary={data.logSummary} />
